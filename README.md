@@ -23,9 +23,63 @@ cp web/.env.example web/.env
 pnpm dev            # server on :4000, web on :5173 (proxies /api -> server)
 ```
 
+Load the seed data (with `pnpm dev` running, in a second terminal):
+
+```bash
+pnpm seed:generate  # runs the provided generator -> server/data/events.json
+pnpm seed           # POSTs it to /events in batches of 500, per tenant
+```
+
+Running `pnpm seed` again is safe: every event is reported as a duplicate.
+
 Each package also runs on its own: `pnpm --filter ./server dev`, `pnpm --filter ./web dev`.
 
 Other scripts: `pnpm build`, `pnpm typecheck`, `pnpm test`.
+
+## API
+
+All tenant-scoped routes require an `X-Tenant-Id` header (in production this
+would come from the authenticated session).
+
+### `POST /events`
+
+Body: one event or an array of up to 1000 events (wire format as produced by the
+extension: `event_id, tenant_id?, user, app_domain, timestamp, direction, content_type`).
+
+- Values are normalized: `user`/`app_domain`/enums are trimmed and lower-cased,
+  `www.` and a trailing dot are stripped from domains. Unknown fields are ignored.
+- Validation is all-or-nothing: if any event is invalid, nothing is stored and the
+  400 response lists the problems by index (`details.issues`, max 20).
+- Ingest is idempotent on `(tenant, event_id)`. Response:
+  `{ "received": 5, "accepted": 4, "duplicates": 1 }`.
+
+| Case | Status / code |
+| --- | --- |
+| Missing / malformed `X-Tenant-Id` | 400 `MISSING_TENANT` / `INVALID_TENANT` |
+| Event `tenant_id` differs from header | 400 `INVALID_EVENTS` |
+| Bad JSON | 400 `INVALID_JSON` |
+| Empty array | 400 `EMPTY_BATCH` |
+| Invalid field, unknown enum, bad / future (>5 min) / >365-day-old timestamp | 400 `INVALID_EVENTS` |
+| More than 1000 events / body over 1mb | 413 `BATCH_TOO_LARGE` / `PAYLOAD_TOO_LARGE` |
+| Not JSON content type | 415 `UNSUPPORTED_MEDIA_TYPE` |
+| Database unavailable | 503 `SERVICE_UNAVAILABLE` |
+
+### `GET /health`
+
+`200 { status: "ok", db: "sqlite", ... }`, or 503 when the database can't be reached.
+
+## Data model (SQLite, aggregate on write)
+
+`events` (PK `tenant_id, event_id`) is the source of truth. Each ingest batch runs in
+one transaction that inserts new events and, only for rows actually inserted, updates
+three rollups: `app_stats` (one row per app: counts, distinct users, first/last seen,
+verdict), `app_users` (per user per app) and `app_daily` (per UTC day per app). Reads
+never scan raw events.
+
+The store sits behind the `InventoryStore` interface (`server/src/store`). `DB_DRIVER`
+picks the implementation through a factory map; a new database is a new
+implementation plus one factory entry. Each driver maps its own errors to HTTP
+errors in one place (`store/sqlite/errors.ts`).
 
 ## Configuration
 
