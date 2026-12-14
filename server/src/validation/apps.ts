@@ -78,6 +78,13 @@ export const listAppsQuerySchema = z.object({
     .optional()
     .transform((raw): string | undefined => (isUndefined(raw) || trim(raw) === '' ? undefined : toLower(trim(raw))))
     .pipe(z.enum(SortOrder).optional()),
+  /** "true": only blocked apps used after the block; "false": only the rest; empty: no filter. */
+  violation: z
+    .string()
+    .optional()
+    .transform((raw): string | undefined => (isUndefined(raw) || trim(raw) === '' ? undefined : toLower(trim(raw))))
+    .pipe(z.enum(['true', 'false']).optional())
+    .transform((value) => (isUndefined(value) ? undefined : value === 'true')),
   page: intParam(1, 1_000_000, 1),
   pageSize: intParam(1, MAX_PAGE_SIZE, DEFAULT_PAGE_SIZE),
 });

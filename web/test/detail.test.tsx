@@ -18,6 +18,7 @@ const summary = (domain: string, verdict: Verdict, overrides: Partial<AppSummary
   lastSeen: '2026-12-14T12:48:00.000Z',
   verdict,
   verdictUpdatedAt: null,
+  violation: null,
   risk:
     verdict === 'allowed'
       ? { score: 0, level: 'low', inputEvents: 252, knownVendor: true, reason: 'Allowed by your team.', steps: [] }
@@ -176,6 +177,25 @@ describe('app detail panel', () => {
     expect(steps[0]?.className).not.toContain('skipped');
     expect(steps[1]?.className).toContain('risk-step-skipped');
     expect(steps[2]?.className).toContain('risk-step-skipped');
+  });
+
+  it('warns in the panel when a blocked app was used after the block', async () => {
+    stubServer({
+      overrides: {
+        violation: { events: 2, blockedAt: '2026-12-14T10:00:00.000Z', lastSeen: '2026-12-14T12:00:00.000Z' },
+      },
+    });
+    renderApp();
+    const dialog = within(await openDetail());
+    const notice = dialog.getByRole('status');
+    expect(notice.textContent).toMatch(/^Used after block\. 2 events since it was blocked on .+; last at .+\.$/);
+  });
+
+  it('shows no violation notice otherwise', async () => {
+    stubServer();
+    renderApp();
+    const dialog = within(await openDetail());
+    expect(dialog.queryByRole('status')).toBeNull();
   });
 
   it('encodes the domain in the detail URL and sends the tenant header', async () => {

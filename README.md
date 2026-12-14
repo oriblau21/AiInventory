@@ -37,6 +37,17 @@ Each package also runs on its own: `pnpm --filter ./server dev`, `pnpm --filter 
 Other scripts: `pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm lint` (ESLint, must pass with 0 warnings),
 `pnpm format` / `pnpm format:check` (Prettier).
 
+### Tests
+
+- `pnpm test`: unit and integration tests for both packages (Vitest; supertest
+  against a real temp SQLite file on the server, Testing Library on the web).
+  `server/test/journey.test.ts` runs the whole product flow through the API:
+  ingest (twice) → inventory → detail → allow → block → violation → restart.
+- `pnpm test:coverage`: the same with a coverage report (server ~97% lines, web ~91%).
+- `pnpm e2e`: the same flow in a real browser (Playwright) against the real
+  server and web app on ports 4100 / 5180 with a throwaway database. First run
+  on a machine: `pnpm --filter ./web exec playwright install chromium`.
+
 ## API
 
 All tenant-scoped routes require an `X-Tenant-Id` header (in production this
@@ -111,6 +122,20 @@ Every score explains itself: `risk.steps` lists the three rules in order
 `score` after it and a plain-language `detail`. The detail panel shows them as
 "Why this score".
 
+### Policy violations (blocked but still used)
+
+An app with verdict `blocked` that gets events timestamped **after** the block
+has `violation: { events, blockedAt, lastSeen }` (otherwise `null`). It is
+counted on ingest (one extra update per event, nothing scanned on read), so
+duplicates and late events from before the block never count. Any verdict
+change resets it. Filter with `GET /apps?violation=true` (or `false`).
+
+The seed data is all historical, so to see one: block an app in the UI, then
+
+```bash
+pnpm demo:violation -- --domain nova-ai-chat.xyz   # posts 3 fresh events (optional --tenant, --count)
+```
+
 ### `GET /tenants`
 
 `200 { tenants: ["acme-corp", ...] }`: tenants that have data, sorted, for the
@@ -139,6 +164,8 @@ apps, riskiest first:
 - **App details**: click an app to open a side panel with its counts, a
   step-by-step "Why this score", a 30-day events-per-day chart (Recharts), and the top 10
   users. Close with ×, Escape, or a click outside.
+- **Policy violations**: a blocked app used after the block gets a red "Used after
+  block · N" tag, a "Used after block" filter chip, and a notice in its panel.
 - **Verdicts**: Allow / Block / Mark unreviewed in the panel. After the server
   confirms, the panel and the table refresh (an allowed app drops to 0).
 

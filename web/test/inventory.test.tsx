@@ -17,6 +17,7 @@ const summary = (domain: string, overrides: Partial<AppSummary> = {}): AppSummar
   lastSeen: '2026-12-10T10:00:00.000Z',
   verdict: 'unreviewed',
   verdictUpdatedAt: null,
+  violation: null,
   risk: {
     score: 80,
     level: 'high',
@@ -170,6 +171,31 @@ describe('inventory page', () => {
     expect(screen.getByRole('group', { name: 'Risk' })).toBeTruthy();
   });
 
+  it('tags a blocked app used after the block, and filters to violations only', async () => {
+    const fetchMock = stubServer({
+      apps: () =>
+        json({
+          items: [
+            summary('nova-ai-chat.xyz', {
+              verdict: 'blocked',
+              violation: { events: 3, blockedAt: '2026-12-14T10:00:00.000Z', lastSeen: '2026-12-14T12:00:00.000Z' },
+            }),
+          ],
+          page: 1,
+          pageSize: 25,
+          total: 1,
+          totalPages: 1,
+        }),
+    });
+    renderApp();
+    expect(await screen.findByText('Used after block · 3')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Used after block' }));
+    await waitFor(() => expect(appsCalls(fetchMock).at(-1)?.searchParams.get('violation')).toBe('true'));
+    expect(screen.getByRole('button', { name: 'Used after block' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(appsCalls(fetchMock).at(-1)?.searchParams.has('violation')).toBe(false));
+  });
+
   it('debounces search: one request after typing stops', async () => {
     const fetchMock = stubServer();
     renderApp();
@@ -236,6 +262,23 @@ describe('inventory page', () => {
     stubServer({ apps: () => json({ items: [], page: 1, pageSize: 25, total: 0, totalPages: 0 }) });
     renderApp();
     expect(await screen.findByText('No AI apps discovered for this tenant yet.')).toBeTruthy();
+  });
+
+  it('shows an error with retry when tenants cannot be loaded', async () => {
+    let fail = true;
+    const fetchMock = stubServer();
+    const answer = fetchMock.getMockImplementation() as (input: string, init?: RequestInit) => Promise<Response>;
+    fetchMock.mockImplementation((input: string, init?: RequestInit) =>
+      fail && input === '/api/tenants'
+        ? Promise.resolve(json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Database is busy' } }, 503))
+        : answer(input, init),
+    );
+    renderApp();
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText("Couldn't load tenants")).toBeTruthy();
+    fail = false;
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('acme-corp-app.com')).toBeTruthy();
   });
 
   it('explains how to seed when there are no tenants', async () => {

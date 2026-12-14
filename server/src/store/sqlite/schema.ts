@@ -29,6 +29,10 @@ CREATE TABLE IF NOT EXISTS app_stats (
   verdict            TEXT    NOT NULL DEFAULT 'unreviewed'
                      CHECK (verdict IN ('unreviewed', 'allowed', 'blocked')),
   verdict_updated_at INTEGER,
+  -- Policy violations: events timestamped after the app was blocked.
+  -- Counted on ingest, reset when the verdict changes.
+  violation_count     INTEGER NOT NULL DEFAULT 0,
+  violation_last_seen INTEGER,
   PRIMARY KEY (tenant_id, app_domain)
 ) WITHOUT ROWID;
 
@@ -51,3 +55,21 @@ CREATE TABLE IF NOT EXISTS app_daily (
   PRIMARY KEY (tenant_id, app_domain, day)
 ) WITHOUT ROWID;
 `;
+
+/**
+ * Columns added after the first release, as ALTER statements. A database
+ * created by an older version gets them on startup; a new one already has
+ * them from SCHEMA_SQL. (A real deployment would use a migration tool.)
+ */
+export const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; sql: string }> = [
+  {
+    table: 'app_stats',
+    column: 'violation_count',
+    sql: 'ALTER TABLE app_stats ADD COLUMN violation_count INTEGER NOT NULL DEFAULT 0',
+  },
+  {
+    table: 'app_stats',
+    column: 'violation_last_seen',
+    sql: 'ALTER TABLE app_stats ADD COLUMN violation_last_seen INTEGER',
+  },
+];

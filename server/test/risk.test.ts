@@ -16,6 +16,8 @@ const app = (appDomain: string, inputCount: number, overrides: Partial<AppStats>
   lastSeen: 0,
   verdict: Verdict.Unreviewed,
   verdictUpdatedAt: null,
+  violationCount: 0,
+  violationLastSeen: null,
   ...overrides,
 });
 

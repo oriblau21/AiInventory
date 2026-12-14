@@ -43,6 +43,8 @@ export const appSummarySchema = z.object({
   verdict: z.enum(VERDICTS),
   verdictUpdatedAt: z.string().nullable(),
   risk: riskSchema,
+  /** Set when the app is blocked but was used after the block. */
+  violation: z.object({ events: z.number().int().min(1), blockedAt: z.string(), lastSeen: z.string() }).nullable(),
 });
 export type AppSummary = z.infer<typeof appSummarySchema>;
 
@@ -59,6 +61,8 @@ export interface AppListQuery {
   verdict: Verdict[];
   risk: RiskLevel[];
   search: string;
+  /** Only blocked apps used after the block. */
+  violationsOnly: boolean;
   sort: SortField;
   order: SortOrder;
   page: number;
@@ -71,6 +75,7 @@ export function toSearchParams(query: AppListQuery): string {
   if (!isEmpty(query.verdict)) params.set('verdict', join(query.verdict, ','));
   if (!isEmpty(query.risk)) params.set('risk', join(query.risk, ','));
   if (!isEmpty(query.search)) params.set('search', query.search);
+  if (query.violationsOnly) params.set('violation', 'true');
   forEach({ sort: query.sort, order: query.order, page: query.page, pageSize: query.pageSize }, (value, key) =>
     params.set(key, toString(value)),
   );

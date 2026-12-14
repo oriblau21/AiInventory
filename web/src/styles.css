@@ -484,3 +484,23 @@ button:disabled {
   color: var(--muted);
   font-weight: 400;
 }
+
+.tag-danger {
+  background: #fbeaea;
+  color: var(--danger);
+}
+.chip-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+.chip-danger:hover {
+  background: #a92828;
+}
+.notice-violation {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fbeaea;
+  color: var(--danger);
+  font-size: 13px;
+}

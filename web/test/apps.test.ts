@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { appListSchema, toSearchParams, type AppListQuery } from '../src/api/apps';
 import { defaultOrder, nextSort } from '../src/features/inventory/listQuery';
 
-const base: AppListQuery = { verdict: [], risk: [], search: '', sort: 'risk', order: 'desc', page: 1, pageSize: 25 };
+const base: AppListQuery = {
+  verdict: [],
+  risk: [],
+  search: '',
+  violationsOnly: false,
+  sort: 'risk',
+  order: 'desc',
+  page: 1,
+  pageSize: 25,
+};
 
 describe('toSearchParams', () => {
   it('leaves out empty filters', () => {
@@ -17,6 +26,11 @@ describe('toSearchParams', () => {
     expect(qs.get('risk')).toBe('high');
     expect(qs.get('search')).toBe('a&b c');
     expect(qs.get('page')).toBe('3');
+  });
+
+  it('adds violation=true only when the violations filter is on', () => {
+    expect(new URLSearchParams(toSearchParams({ ...base, violationsOnly: true })).get('violation')).toBe('true');
+    expect(new URLSearchParams(toSearchParams(base)).has('violation')).toBe(false);
   });
 });
 
@@ -46,6 +60,7 @@ describe('appListSchema', () => {
     lastSeen: '2026-12-02T00:00:00.000Z',
     verdict: 'unreviewed',
     verdictUpdatedAt: null,
+    violation: null,
     risk: { score: 50, level: 'medium', inputEvents: 2, knownVendor: true, reason: 'r', steps: [] },
   };
   const list = { items: [row], page: 1, pageSize: 25, total: 1, totalPages: 1 };
