@@ -36,7 +36,7 @@ start on invalid config and lists every problem.
 | Variable | Package | Purpose |
 | --- | --- | --- |
 | `DB_DRIVER`, `DB_URL` | server | Which store implementation to use and where it lives |
-| `LOG_LEVEL`, `LOG_SINKS`, `LOG_FORMAT` | server | Logger level, sinks (`console,sentry,mixpanel`), console format |
+| `LOG_LEVEL`, `LOG_SINKS`, `LOG_FORMAT` | server | Logger level, sinks (`console`), console format |
 | `CORS_ORIGINS` | server | Allowed browser origins (comma separated) |
 | `VITE_API_BASE_URL` | web | API base path (default `/api`, proxied in dev) |
 | `VITE_LOG_LEVEL`, `VITE_LOG_SINKS` | web | Client logger level and sinks |
@@ -44,8 +44,8 @@ start on invalid config and lists every problem.
 ## Cross-cutting pieces
 
 - **Logger facade** (`*/src/logger`): `log.info/warn/error` fans out to pluggable
-  sinks. Console is live; Sentry and Mixpanel sinks are stubs showing where the
-  SDK call goes. Adding a tool means adding one sink file.
+  sinks. Console is the only sink today; adding a monitoring tool means adding
+  one sink file, a `LogSinkType` value and its entry in `sinkFactory.ts`.
 - **Errors** (`server/src/errors`, `server/src/middleware/errorHandler.ts`): routes
   throw a typed `AppError(code)`; one handler maps codes to HTTP statuses and
   returns `{ error: { code, message, requestId, details? } }`. Unknown errors are

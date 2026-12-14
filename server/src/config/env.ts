@@ -20,11 +20,6 @@ const commaSeparated = z.string().transform((raw) =>
     .filter((part) => part.length > 0),
 );
 
-const optionalString = z
-  .string()
-  .optional()
-  .transform((value) => (value && value.trim().length > 0 ? value.trim() : undefined));
-
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
@@ -35,8 +30,6 @@ export const envSchema = z.object({
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   LOG_SINKS: commaSeparated.pipe(z.array(z.enum(LogSinkType))).default([LogSinkType.Console]),
   LOG_FORMAT: z.enum(['json', 'pretty']).default('pretty'),
-  SENTRY_DSN: optionalString,
-  MIXPANEL_TOKEN: optionalString,
 
   CORS_ORIGINS: commaSeparated.default(['http://localhost:5173']),
 });

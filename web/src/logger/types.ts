@@ -3,8 +3,6 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 /** Every sink the logger can be configured with (VITE_LOG_SINKS values). */
 export enum LogSinkType {
   Console = 'console',
-  Sentry = 'sentry',
-  Mixpanel = 'mixpanel',
 }
 
 export type LogContext = Record<string, unknown>;
@@ -23,7 +21,7 @@ export interface LogEntry {
   error?: SerializedError;
 }
 
-/** A destination for log entries. Add Sentry/Mixpanel/etc. by adding a sink. */
+/** A destination for log entries. A new tool is a new sink. */
 export interface LogSink {
   readonly name: string;
   write(entry: LogEntry): void;

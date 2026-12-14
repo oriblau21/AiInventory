@@ -3,8 +3,6 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 /** Every sink the logger can be configured with (LOG_SINKS values). */
 export enum LogSinkType {
   Console = 'console',
-  Sentry = 'sentry',
-  Mixpanel = 'mixpanel',
 }
 
 export type LogContext = Record<string, unknown>;
@@ -25,7 +23,8 @@ export interface SerializedError {
 }
 
 /**
- * A destination for log entries (console, Sentry, Mixpanel, a file...).
+ * A destination for log entries (console today; a monitoring
+ * or analytics tool later).
  * Adding a monitoring tool means writing one sink; call sites never change.
  */
 export interface LogSink {

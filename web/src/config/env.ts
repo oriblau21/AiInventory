@@ -3,11 +3,6 @@ import { LogSinkType } from '../logger/types';
 
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 
-const optionalString = z
-  .string()
-  .optional()
-  .transform((value) => (value && value.trim().length > 0 ? value.trim() : undefined));
-
 export const clientEnvSchema = z.object({
   VITE_API_BASE_URL: z.string().trim().min(1).default('/api'),
   VITE_LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
@@ -21,8 +16,6 @@ export const clientEnvSchema = z.object({
         .filter((part) => part.length > 0),
     )
     .pipe(z.array(z.enum(LogSinkType))),
-  VITE_SENTRY_DSN: optionalString,
-  VITE_MIXPANEL_TOKEN: optionalString,
 });
 
 export type ClientEnv = z.infer<typeof clientEnvSchema>;
