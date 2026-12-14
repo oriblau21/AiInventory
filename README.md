@@ -68,7 +68,7 @@ extension: `event_id, tenant_id?, user, app_domain, timestamp, direction, conten
 ### `GET /apps`
 
 Inventory for the tenant: one row per app with aggregates, verdict and risk
-(`score` 0-100, `level`, `inputEvents` and a plain-language `reason`).
+(`score` 0-100, `level`, `inputEvents`, `knownVendor` and a plain-language `reason`).
 
 | Param | Values | Default |
 | --- | --- | --- |
@@ -99,7 +99,9 @@ Risk is **data exposure**: how many events sent data (prompts or files) to the
 app, as a percentile among the tenant's apps. 100 = the app that received the
 most data; an app that received none scores 0. Levels split the tenant's apps
 into thirds: low < 34, medium < 67, high ≥ 67 (`server/src/risk/config.ts`).
-It uses only what the extension reports, so there are no weights to tune.
+There are no weights. A hand-curated catalog of known AI apps
+(`server/src/risk/catalog.ts`) only sets a floor: an app that isn't in it is
+raised to at least medium, and `risk.knownVendor` / `risk.reason` say so.
 
 ### `GET /health`
 

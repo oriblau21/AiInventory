@@ -1,6 +1,7 @@
-import { map, mapValues } from 'lodash-es';
+import { keys, map, mapValues, take } from 'lodash-es';
 import { describe, expect, it } from 'vitest';
 import { Verdict, type AppStats } from '../src/domain/apps.js';
+import { CATALOG, isKnownApp } from '../src/risk/catalog.js';
 import { RISK_THRESHOLDS } from '../src/risk/config.js';
 import { assessTenantRisk, exposurePercentile, levelFor, RiskLevel } from '../src/risk/score.js';
 
@@ -53,28 +54,72 @@ describe('assessTenantRisk', () => {
     expect(assessTenantRisk([])).toEqual({});
   });
 
-  it('scores by input events only: domain, files, users and recency do not matter', () => {
+  it('scores known apps by input events only: files, users and recency do not matter', () => {
     const risk = assessTenantRisk([
-      app('free-gpt-unlimited.io', 3, { fileCount: 3, userCount: 50, lastSeen: Date.now() }),
+      app('perplexity.ai', 3, { fileCount: 3, userCount: 50, lastSeen: Date.now() }),
       app('chatgpt.com', 90),
       app('claude.ai', 40),
     ]);
-    expect(mapValues(risk, 'score')).toEqual({ 'chatgpt.com': 100, 'claude.ai': 50, 'free-gpt-unlimited.io': 0 });
+    expect(mapValues(risk, 'score')).toEqual({ 'chatgpt.com': 100, 'claude.ai': 50, 'perplexity.ai': 0 });
+    expect(mapValues(risk, 'knownVendor')).toEqual({ 'chatgpt.com': true, 'claude.ai': true, 'perplexity.ai': true });
+  });
+
+  it('raises an app missing from the catalog to at least medium', () => {
+    const risk = assessTenantRisk([app('free-gpt-unlimited.io', 3), app('chatgpt.com', 90), app('claude.ai', 40)]);
+    expect(risk['free-gpt-unlimited.io']).toMatchObject({
+      score: RISK_THRESHOLDS.medium,
+      level: RiskLevel.Medium,
+      inputEvents: 3,
+      knownVendor: false,
+    });
+    expect(risk['free-gpt-unlimited.io']?.reason).toBe(
+      'Unknown vendor (not in the catalog), so at least medium. 3 events sent data to this app, #3 of 3 apps in this tenant',
+    );
+  });
+
+  it('keeps a higher exposure score for an unknown app (the catalog is only a floor)', () => {
+    const risk = assessTenantRisk([app('nova-ai-chat.xyz', 90), app('chatgpt.com', 40), app('claude.ai', 10)]);
+    expect(risk['nova-ai-chat.xyz']).toMatchObject({ score: 100, level: RiskLevel.High, knownVendor: false });
+  });
+
+  it('raises an unknown app with no data sent to medium too', () => {
+    const risk = assessTenantRisk([app('nova-ai-chat.xyz', 0), app('chatgpt.com', 5)]);
+    expect(risk['nova-ai-chat.xyz']).toMatchObject({ score: RISK_THRESHOLDS.medium, level: RiskLevel.Medium });
+    expect(risk['nova-ai-chat.xyz']?.reason).toBe(
+      'Unknown vendor (not in the catalog), so at least medium. No data sent to this app',
+    );
   });
 
   it('assigns levels by thirds and explains each score', () => {
-    const apps = map([10, 20, 30, 40, 50, 60, 70], (n, i) => app(`app${i}.com`, n));
+    const domains = take(keys(CATALOG), 7);
+    const apps = map([10, 20, 30, 40, 50, 60, 70], (n, i) => app(domains[i] ?? '', n));
     const risk = assessTenantRisk(apps);
-    expect(risk['app0.com']).toMatchObject({ level: RiskLevel.Low, inputEvents: 10 });
-    expect(risk['app3.com']).toMatchObject({ level: RiskLevel.Medium, score: 50 });
-    expect(risk['app6.com']).toMatchObject({ level: RiskLevel.High, score: 100 });
-    expect(risk['app6.com']?.reason).toBe('70 events sent data to this app, #1 of 7 apps in this tenant');
-    expect(risk['app0.com']?.reason).toBe('10 events sent data to this app, #7 of 7 apps in this tenant');
+    const [first, , , middle, , , last] = domains;
+    expect(risk[first ?? '']).toMatchObject({ level: RiskLevel.Low, inputEvents: 10 });
+    expect(risk[middle ?? '']).toMatchObject({ level: RiskLevel.Medium, score: 50 });
+    expect(risk[last ?? '']).toMatchObject({ level: RiskLevel.High, score: 100 });
+    expect(risk[last ?? '']?.reason).toBe('70 events sent data to this app, #1 of 7 apps in this tenant');
+    expect(risk[first ?? '']?.reason).toBe('10 events sent data to this app, #7 of 7 apps in this tenant');
   });
 
   it('explains an app with no data sent', () => {
-    const risk = assessTenantRisk([app('a.com', 0), app('b.com', 5)]);
-    expect(risk['a.com']).toMatchObject({ score: 0, level: RiskLevel.Low, reason: 'No data sent to this app' });
+    const risk = assessTenantRisk([app('claude.ai', 0), app('chatgpt.com', 5)]);
+    expect(risk['claude.ai']).toMatchObject({ score: 0, level: RiskLevel.Low, reason: 'No data sent to this app' });
+  });
+});
+
+describe('catalog', () => {
+  it('knows the well-known seed apps and not the planted ones', () => {
+    expect(isKnownApp('chatgpt.com')).toBe(true);
+    expect(isKnownApp('nova-ai-chat.xyz')).toBe(false);
+    expect(isKnownApp('free-gpt-unlimited.io')).toBe(false);
+    expect(isKnownApp('ai-tools-cheap.io')).toBe(false);
+  });
+
+  it('matches exact normalized domains only', () => {
+    expect(isKnownApp('')).toBe(false);
+    expect(isKnownApp('fake-chatgpt.com')).toBe(false);
+    expect(isKnownApp('toString')).toBe(false);
   });
 });
 

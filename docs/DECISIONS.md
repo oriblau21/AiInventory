@@ -25,7 +25,7 @@ It feeds SOLUTION.md.
 | 18 | **Seed by POSTing to `/events`** | Seeding exercises the real ingest path: validation, dedupe and rollups | Direct DB insert (skips the code under test) |
 | 19 | **Routes / controllers / validation / store layers** (Ori): routers only wire paths and middleware; controllers hold request logic; validation and store are separate modules | Each layer is small and testable on its own; swapping the DB or the HTTP framework touches one layer | Logic inline in route files (first version) |
 | 20 | **Risk = data exposure, one number with no weights** (Ori): the app's input events (prompts and uploads sent to it) as a percentile among the tenant's apps, 0-100; 0 input events always scores 0. Levels by thirds: low < 34 ≤ medium < 67 ≤ high | Uses only a fact the extension reports (`direction`), nothing guessed; no weights to defend; easy to explain ("#3 of 40 apps by data sent") | First version: weighted mix of a hand-made vendor catalog, domain heuristics and usage signals (rejected: catalog and heuristics are guesses, weights are arbitrary); usage-only weighted mix (still arbitrary weights; on the seed, file/input shares are noise) |
-| 21 | **Known consequence of #20**: risk ranks how much data went out, not how trustworthy the vendor is. Low-volume unknown apps (e.g. the seed's `nova-ai-chat.xyz`) score low. They are surfaced instead by sorting on first seen / users and by the verdict workflow | Honest about what the data can tell us | Re-add vendor reputation from a real external feed (a "next" item) |
+| 21 | **Catalog sets a minimum level** (Ori): a hand-curated allowlist of known AI apps (`server/src/risk/catalog.ts`, name + vendor only). An app not in it is raised to at least medium (score ≥ 34); the response says `knownVendor` and why. The catalog never lowers a score and adds no weights | Closes the gap where a low-volume unknown app (the seed's `nova-ai-chat.xyz`) scored low. One yes/no fact per domain, kept explicit and editable rather than hidden in weights | Catalog as score bands (catalog dominates exposure); catalog as a separate badge only (score stays pure, but unknown apps still sort low); domain-name heuristics (guesses) |
 | 22 | **Risk computed at read time** over the tenant's per-app rollups, then filter / sort / paginate in memory | A percentile is relative to the other apps, so a stored score would go stale on every ingest. One row per app per tenant (tens to low thousands) keeps it fast | Persist on write and recompute all apps per ingest |
 | 23 | **Every risk comes with its basis** (`inputEvents`) and a plain reason | Score is explainable without a breakdown of weights | Score only |
 | 24 | **Query params**: multi-value filters as `a,b` or repeated params; empty value = no filter; unknown values, bad numbers, `pageSize > 100` → 400 `INVALID_QUERY`; page past the end → 200 with empty items | Strict where a typo would silently show wrong data; forgiving where the intent is clear | Silently ignore bad values (hides bugs); clamp pageSize |
@@ -36,25 +36,27 @@ It feeds SOLUTION.md.
 
 ## Risk score: the give and take (#20–#23)
 
-**What we chose.** Risk is a single data-exposure number: how many input events (prompts and file uploads sent to the app) the app received, ranked as a percentile among the same tenant's apps. No weights, no vendor catalog, no domain heuristics. Every score returns its basis (`inputEvents`) and a one-line reason.
+**What we chose.** Risk is a single data-exposure number: how many input events (prompts and file uploads sent to the app) the app received, ranked as a percentile among the same tenant's apps. On top of it, a hand-curated catalog of known AI apps sets a floor: an app that isn't in it is never below medium. No weights and no domain heuristics. Every score returns its basis (`inputEvents`), `knownVendor` and a one-line reason.
 
-**How we got here.** The first version mixed several signals (file uploads, data input, user reach, recency, a hand-picked vendor catalog and domain-name heuristics) with tuned weights. Those signals and weights were invented, not taken from the event data or any standard, so the score could not be defended. Ori chose to use only fields the events really carry.
+**How we got here.** The first version mixed several signals (file uploads, data input, user reach, recency, a hand-picked vendor catalog and domain-name heuristics) with tuned weights. Those signals and weights were invented, not taken from the event data or any standard, so the score could not be defended. Ori chose to use only fields the events really carry, then brought the catalog back in its simplest form: a yes/no "do we know this vendor" that can only raise the level.
 
 **What we gain**
-- Nothing is guessed: the score is built from one field every event has (`direction`).
-- No weights to tune or defend; the same input always gives the same rank.
+- The ranking is built from one field every event has (`direction`); the only curated input is the catalog, and it is explicit and editable.
+- No weights to tune or defend: exposure orders the apps, the catalog only sets a minimum level.
+- Unknown vendors are never hidden at the bottom of the list, even with little traffic.
 - Easy to explain in the UI: "N events sent data to this app, #rank of n apps in this tenant".
 - Relative to the tenant, so a small and a large customer both get a usable spread of low/medium/high.
 - Cheap: computed at read time from the existing per-app rollups, nothing extra stored.
 
 **What we give up**
-- It measures volume of data sent out, not how trustworthy the vendor is. A sketchy, low-volume app (the seed's `nova-ai-chat.xyz`) scores low.
+- The catalog is our judgment, not data: it must be maintained, a missing legitimate app shows as medium until added, and a known vendor is not graded (all known vendors are treated alike).
+- Among unknown low-volume apps, the floor puts them all at the same score (34), so exposure no longer orders them.
 - Uploads and typed prompts count the same, although a file can carry much more data.
 - A percentile is relative: an app's score can move when other apps' traffic changes, with no change in its own usage, and "high" in a quiet tenant may be little data in absolute terms.
 - Reach (number of users) and recency are not part of the score.
 
 **How the gaps are covered without guessing**
-- Unknown or new apps are surfaced by sorting on first seen and users, and by the review state (everything starts unreviewed).
+- Unknown apps are lifted by the catalog floor; new apps are also surfaced by sorting on first seen and users, and by the review state (everything starts unreviewed).
 - Bonus work: policy violations (blocked but still used) are flagged separately from risk.
 
-**What would change it later:** a real app-risk feed (vendor reputation, data-retention terms), or content classification from the extension (e.g. "contains PII"). Either one is a new, real input that can be added next to exposure instead of a guessed one.
+**What would change it later:** replacing the hand-made catalog with a real app-risk feed (vendor reputation, data-retention terms), or content classification from the extension (e.g. "contains PII"). Either one is a new, real input that can be added next to exposure instead of a guessed one.

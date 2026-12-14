@@ -71,11 +71,20 @@ describe('GET /apps', () => {
       score: expect.any(Number),
       level: expect.any(String),
       inputEvents: 2,
+      knownVendor: true,
       reason: expect.stringContaining('2 events sent data'),
     });
   });
 
-  it('returns only fields derived from the events (no invented catalog data)', async () => {
+  it('raises an app missing from the catalog to at least medium', async () => {
+    await seedBasic();
+    const nova = (await get('/apps?search=nova')).body.items[0];
+    // nova has the fewest input events (exposure 0), the catalog floor lifts it
+    expect(nova.risk).toMatchObject({ score: 34, level: 'medium', inputEvents: 1, knownVendor: false });
+    expect(nova.risk.reason).toContain('Unknown vendor');
+  });
+
+  it('returns exactly the agreed row fields', async () => {
     await seedBasic();
     const res = await get('/apps?search=nova');
     expect(Object.keys(res.body.items[0]).sort()).toEqual(
