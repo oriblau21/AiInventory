@@ -1,0 +1,51 @@
+import { compact, join, map, split, trim } from 'lodash-es';
+import { z } from 'zod';
+import { LogSinkType } from '../logger/types.js';
+
+/**
+ * Environment configuration. Every setting the server reads from the
+ * environment is declared and validated here, so a bad .env fails fast at
+ * startup with a readable message instead of failing later at runtime.
+ */
+
+const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
+
+/** Store drivers the server knows how to build. Extend when adding a driver. */
+export const DB_DRIVERS = ['sqlite'] as const;
+
+/** Splits "a, b,c" into trimmed, non-empty parts. */
+const commaSeparated = z.string().transform((raw) => compact(map(split(raw, ','), trim)));
+
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+
+  DB_DRIVER: z.enum(DB_DRIVERS).default('sqlite'),
+  DB_URL: z.string().trim().min(1).default('./data/inventory.db'),
+
+  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  LOG_SINKS: commaSeparated.pipe(z.array(z.enum(LogSinkType))).default([LogSinkType.Console]),
+  LOG_FORMAT: z.enum(['json', 'pretty']).default('pretty'),
+
+  CORS_ORIGINS: commaSeparated.default(['http://localhost:5173']),
+});
+
+export type Env = z.infer<typeof envSchema>;
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
+export class ConfigError extends Error {
+  override readonly name = 'ConfigError';
+}
+
+/** Parses an env-like record. Pure, so tests can pass their own values. */
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    const issues = join(
+      map(result.error.issues, (issue) => `  - ${join(issue.path, '.') || '(root)'}: ${issue.message}`),
+      '\n',
+    );
+    throw new ConfigError(`Invalid environment configuration:\n${issues}`);
+  }
+  return result.data;
+}

@@ -1,0 +1,17 @@
+{
+  "name": "shadow-ai-inventory",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Shadow AI Inventory: ingest AI discovery events and review AI apps in use",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter ./server --filter ./web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "start": "pnpm --filter ./server start"
+  }
+}
