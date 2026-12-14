@@ -1,10 +1,11 @@
+import { get, isString, some, startsWith } from 'lodash-es';
 import { AppError } from '../../errors/index.js';
 import type { DriverErrorMapper } from '../errors.js';
 
 /** SQLite result codes (better-sqlite3 exposes them as `error.code`). */
 const sqliteCode = (error: unknown): string | undefined => {
-  const code = (error as { code?: unknown } | null)?.code;
-  return typeof code === 'string' && code.startsWith('SQLITE_') ? code : undefined;
+  const code: unknown = get(error, 'code');
+  return isString(code) && startsWith(code, 'SQLITE_') ? code : undefined;
 };
 
 /** Codes meaning "the database can't serve right now", not "your request is wrong". */
@@ -30,10 +31,10 @@ export const mapSqliteError: DriverErrorMapper = (error) => {
   if (code === 'SQLITE_CONSTRAINT_UNIQUE' || code === 'SQLITE_CONSTRAINT_PRIMARYKEY') {
     return new AppError('CONFLICT', 'The resource already exists', { cause: error });
   }
-  if (code && UNAVAILABLE_PREFIXES.some((prefix) => code.startsWith(prefix))) {
+  if (code && some(UNAVAILABLE_PREFIXES, (prefix) => startsWith(code, prefix))) {
     return new AppError('SERVICE_UNAVAILABLE', 'The database is temporarily unavailable', {
       cause: error,
-      details: { retryable: code.startsWith('SQLITE_BUSY') || code.startsWith('SQLITE_LOCKED') },
+      details: { retryable: startsWith(code, 'SQLITE_BUSY') || startsWith(code, 'SQLITE_LOCKED') },
     });
   }
   return new AppError('INTERNAL_ERROR', 'Something went wrong', { cause: error, isOperational: false });

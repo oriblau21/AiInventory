@@ -1,3 +1,4 @@
+import { map } from 'lodash-es';
 import { pino } from 'pino';
 import type { Env } from '../config/index.js';
 import { createSink } from './sinkFactory.js';
@@ -9,7 +10,7 @@ export type { Logger } from './types.js';
 
 /** Builds the app logger (pino) from config: LOG_SINKS decides where entries go. */
 export function createLoggerFromConfig(config: Env): Logger {
-  const targets = config.LOG_SINKS.map((type) => createSink(type, config));
+  const targets = map(config.LOG_SINKS, (type) => createSink(type, config));
   return pino({
     level: config.LOG_LEVEL,
     base: { service: 'server' },

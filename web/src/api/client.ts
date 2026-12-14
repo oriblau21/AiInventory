@@ -1,3 +1,4 @@
+import { get, includes, isEmpty, isString, isUndefined } from 'lodash-es';
 import type { z } from 'zod';
 import { env } from '../config/env';
 import { log } from '../logger';
@@ -32,16 +33,8 @@ interface ServerErrorBody {
   error: { code: string; message: string; requestId?: string; details?: unknown };
 }
 
-const isServerErrorBody = (value: unknown): value is ServerErrorBody => {
-  if (typeof value !== 'object' || value === null) return false;
-  const error = (value as { error?: unknown }).error;
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    typeof (error as { code?: unknown }).code === 'string' &&
-    typeof (error as { message?: unknown }).message === 'string'
-  );
-};
+const isServerErrorBody = (value: unknown): value is ServerErrorBody =>
+  isString(get(value, 'error.code')) && isString(get(value, 'error.message'));
 
 export interface RequestOptions<T> {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -72,10 +65,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions<T>): P
       signal,
       headers: {
         Accept: 'application/json',
-        ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(isUndefined(options.body) ? {} : { 'Content-Type': 'application/json' }),
         ...options.headers,
       },
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+      ...(isUndefined(options.body) ? {} : { body: JSON.stringify(options.body) }),
     });
   } catch (error) {
     // Caller cancelled (e.g. React Query unmount): not a failure worth reporting.
@@ -91,7 +84,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions<T>): P
   const requestId = response.headers.get('X-Request-Id') ?? undefined;
   let payload: unknown = undefined;
   const text = await response.text();
-  if (text.length > 0) {
+  if (!isEmpty(text)) {
     try {
       payload = JSON.parse(text);
     } catch {
@@ -134,4 +127,4 @@ export async function apiRequest<T>(path: string, options: RequestOptions<T>): P
 /** True when the failure means the API is down or unreachable, not that it said no. */
 export const isUnavailable = (error: unknown): boolean =>
   error instanceof ApiError &&
-  ['NETWORK_ERROR', 'TIMEOUT', 'SERVER_UNAVAILABLE', 'SERVICE_UNAVAILABLE'].includes(error.code);
+  includes(['NETWORK_ERROR', 'TIMEOUT', 'SERVER_UNAVAILABLE', 'SERVICE_UNAVAILABLE'], error.code);

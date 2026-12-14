@@ -1,3 +1,4 @@
+import { isString, omit } from 'lodash-es';
 import { randomUUID } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import { pinoHttp } from 'pino-http';
@@ -28,7 +29,7 @@ export function requestContext(log: Logger): RequestHandler[] {
     customAttributeKeys: { reqId: 'requestId' },
     genReqId: (req, res) => {
       const incoming = req.headers[REQUEST_ID_HEADER];
-      const id = typeof incoming === 'string' && SAFE_REQUEST_ID.test(incoming) ? incoming : randomUUID();
+      const id = isString(incoming) && SAFE_REQUEST_ID.test(incoming) ? incoming : randomUUID();
       res.setHeader('X-Request-Id', id);
       return id;
     },
@@ -37,10 +38,7 @@ export function requestContext(log: Logger): RequestHandler[] {
     customSuccessMessage: (req, res) => `${req.method} ${req.url} ${res.statusCode}`,
     // The error itself is logged once by the error handler; keep pino-http
     // from attaching a synthetic "failed with status code" error and stack.
-    customErrorObject: (_req, _res, _err, value: Record<string, unknown>) => {
-      const { err: _omit, ...rest } = value;
-      return rest;
-    },
+    customErrorObject: (_req, _res, _err, value: Record<string, unknown>) => omit(value, 'err'),
     customErrorMessage: (req, res) => `${req.method} ${req.url} ${res.statusCode}`,
     // Keep the completion line short: method/url/status are in the message.
     serializers: {

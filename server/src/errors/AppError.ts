@@ -1,3 +1,4 @@
+import { isUndefined } from 'lodash-es';
 /**
  * Error codes the API can return. The HTTP status is derived from the code,
  * so a route only says *what* went wrong and the mapping lives in one place.
@@ -43,7 +44,7 @@ export class AppError extends Error {
   readonly isOperational: boolean;
 
   constructor(code: ErrorCode, message: string, options: AppErrorOptions = {}) {
-    super(message, options.cause === undefined ? undefined : { cause: options.cause });
+    super(message, isUndefined(options.cause) ? undefined : { cause: options.cause });
     this.code = code;
     this.status = ERROR_STATUS[code];
     this.details = options.details;

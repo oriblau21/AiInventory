@@ -1,3 +1,4 @@
+import { get, isError, isObjectLike, isString, isUndefined, join, map, toString } from 'lodash-es';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { z } from 'zod';
 import { AppError, isAppError, type ErrorBody } from '../errors/index.js';
@@ -8,7 +9,7 @@ interface BodyParserError {
   status?: number;
 }
 const isBodyParserError = (value: unknown): value is BodyParserError =>
-  typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string';
+  isObjectLike(value) && isString(get(value, 'type'));
 
 /** Turns any thrown value into an AppError. Unknown errors become a generic 500. */
 export function toAppError(error: unknown): AppError {
@@ -16,7 +17,7 @@ export function toAppError(error: unknown): AppError {
 
   if (error instanceof z.ZodError) {
     return new AppError('VALIDATION_ERROR', 'Request validation failed', {
-      details: error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
+      details: map(error.issues, (issue) => ({ path: join(issue.path, '.'), message: issue.message })),
       cause: error,
     });
   }
@@ -39,8 +40,8 @@ export function toAppError(error: unknown): AppError {
 
 /** One-line summary of an underlying error, for logs without a full stack. */
 function describeCause(cause: unknown): string | undefined {
-  if (cause === undefined) return undefined;
-  return cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
+  if (isUndefined(cause)) return undefined;
+  return isError(cause) ? `${cause.name}: ${cause.message}` : toString(cause);
 }
 
 /** 404 for any route nobody handled. Mounted after all routers. */
@@ -77,7 +78,7 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, nex
       code: appError.code,
       message: appError.message,
       requestId: res.locals.requestId,
-      ...(appError.details === undefined ? {} : { details: appError.details }),
+      ...(isUndefined(appError.details) ? {} : { details: appError.details }),
     },
   };
   res.status(appError.status).json(body);

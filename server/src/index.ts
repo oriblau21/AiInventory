@@ -1,3 +1,4 @@
+import { toString } from 'lodash-es';
 import type { Server } from 'node:http';
 import { createApp } from './app.js';
 import { ConfigError, loadConfig, type Env } from './config/index.js';
@@ -9,7 +10,7 @@ function main(): void {
     config = loadConfig();
   } catch (error) {
     // The logger depends on config, so config errors go straight to stderr.
-    process.stderr.write(`${error instanceof ConfigError ? error.message : String(error)}\n`);
+    process.stderr.write(`${error instanceof ConfigError ? error.message : toString(error)}\n`);
     process.exit(1);
   }
 

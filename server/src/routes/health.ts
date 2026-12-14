@@ -1,3 +1,4 @@
+import { round } from 'lodash-es';
 import { Router } from 'express';
 
 export interface HealthResponse {
@@ -12,7 +13,7 @@ export function healthRouter(): Router {
   router.get('/health', (_req, res) => {
     const body: HealthResponse = {
       status: 'ok',
-      uptimeSeconds: Math.round(process.uptime()),
+      uptimeSeconds: round(process.uptime()),
       timestamp: new Date().toISOString(),
     };
     res.json(body);

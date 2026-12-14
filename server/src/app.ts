@@ -1,3 +1,4 @@
+import { includes } from 'lodash-es';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import type { Env } from './config/index.js';
@@ -25,7 +26,7 @@ export function createApp({ config, log }: AppDeps): Express {
   app.use(...requestContext(log));
   app.use(
     cors({
-      origin: config.CORS_ORIGINS.includes('*') ? true : config.CORS_ORIGINS,
+      origin: includes(config.CORS_ORIGINS, '*') ? true : config.CORS_ORIGINS,
       exposedHeaders: ['X-Request-Id'],
     }),
   );

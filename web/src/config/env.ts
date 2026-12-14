@@ -1,3 +1,4 @@
+import { join, map } from 'lodash-es';
 import { z } from 'zod';
 
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
@@ -21,7 +22,7 @@ export function parseClientEnv(source: Record<string, unknown>): {
   if (result.success) return { env: result.data, issues: [] };
   return {
     env: clientEnvSchema.parse({}),
-    issues: result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`),
+    issues: map(result.error.issues, (issue) => `${join(issue.path, '.')}: ${issue.message}`),
   };
 }
 

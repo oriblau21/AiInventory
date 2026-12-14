@@ -1,3 +1,4 @@
+import { compact, join, map, split, trim } from 'lodash-es';
 import { z } from 'zod';
 import { LogSinkType } from '../logger/types.js';
 
@@ -13,12 +14,7 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 export const DB_DRIVERS = ['sqlite'] as const;
 
 /** Splits "a, b,c" into trimmed, non-empty parts. */
-const commaSeparated = z.string().transform((raw) =>
-  raw
-    .split(',')
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0),
-);
+const commaSeparated = z.string().transform((raw) => compact(map(split(raw, ','), trim)));
 
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -45,9 +41,10 @@ export class ConfigError extends Error {
 export function parseEnv(source: Record<string, string | undefined>): Env {
   const result = envSchema.safeParse(source);
   if (!result.success) {
-    const issues = result.error.issues
-      .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
-      .join('\n');
+    const issues = join(
+      map(result.error.issues, (issue) => `  - ${join(issue.path, '.') || '(root)'}: ${issue.message}`),
+      '\n',
+    );
     throw new ConfigError(`Invalid environment configuration:\n${issues}`);
   }
   return result.data;
