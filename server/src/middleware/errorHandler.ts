@@ -48,11 +48,9 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, nex
   const log = res.locals.log;
 
   if (appError.status >= 500) {
-    log.error('unhandled error while serving request', appError.cause ?? appError, {
-      code: appError.code,
-    });
+    log.error({ err: appError.cause ?? appError, code: appError.code }, 'unhandled error while serving request');
   } else {
-    log.warn('request rejected', { code: appError.code, reason: appError.message });
+    log.warn({ code: appError.code, reason: appError.message }, 'request rejected');
   }
 
   if (res.headersSent) {

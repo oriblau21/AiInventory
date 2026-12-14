@@ -9,16 +9,16 @@ import './styles.css';
 
 // Errors outside React's tree (event handlers, timers, stray promises).
 window.addEventListener('error', (event) => {
-  log.error('uncaught error', event.error ?? event.message);
+  log.error({ err: event.error ?? event.message }, 'uncaught error');
 });
 window.addEventListener('unhandledrejection', (event) => {
-  log.error('unhandled promise rejection', event.reason);
+  log.error({ err: event.reason }, 'unhandled promise rejection');
 });
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Root element #root not found');
 
-log.info('app starting', { mode: import.meta.env.MODE });
+log.info({ mode: import.meta.env.MODE }, 'app starting');
 
 createRoot(rootElement).render(
   <StrictMode>

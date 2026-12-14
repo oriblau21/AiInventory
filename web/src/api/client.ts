@@ -84,7 +84,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions<T>): P
     const apiError = timedOut
       ? new ApiError(0, 'TIMEOUT', 'The server took too long to respond')
       : new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server');
-    reqLog.error('api request failed before a response', error, { code: apiError.code });
+    reqLog.error({ err: error, code: apiError.code }, 'api request failed before a response');
     throw apiError;
   }
 
@@ -111,8 +111,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions<T>): P
       : GATEWAY_STATUSES.has(response.status)
         ? new ApiError(response.status, 'SERVER_UNAVAILABLE', 'The server is unavailable', requestId)
         : new ApiError(response.status, 'HTTP_ERROR', `Request failed with status ${response.status}`, requestId);
-    if (response.status >= 500) reqLog.error('api request failed', apiError, { status: response.status, requestId });
-    else reqLog.warn('api request rejected', { status: response.status, code: apiError.code, requestId });
+    if (response.status >= 500) reqLog.error({ err: apiError, status: response.status, requestId }, 'api request failed');
+    else reqLog.warn({ status: response.status, code: apiError.code, requestId }, 'api request rejected');
     throw apiError;
   }
 
@@ -125,7 +125,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions<T>): P
       requestId,
       parsed.error.issues,
     );
-    reqLog.error('api response failed validation', apiError, { requestId });
+    reqLog.error({ err: apiError, requestId }, 'api response failed validation');
     throw apiError;
   }
   return parsed.data;

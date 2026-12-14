@@ -17,28 +17,24 @@ function main(): void {
   const app = createApp({ config, log });
 
   const server: Server = app.listen(config.PORT, () => {
-    log.info('server listening', {
-      port: config.PORT,
-      env: config.NODE_ENV,
-      dbDriver: config.DB_DRIVER,
-    });
+    log.info({ port: config.PORT, env: config.NODE_ENV, dbDriver: config.DB_DRIVER }, 'server listening');
   });
 
   server.on('error', (error) => {
-    log.error('server failed to start', error, { port: config.PORT });
-    void log.flush().finally(() => process.exit(1));
+    log.error({ err: error, port: config.PORT }, 'server failed to start');
+    log.flush(() => process.exit(1));
   });
 
   let shuttingDown = false;
   const shutdown = (reason: string, exitCode: number): void => {
     if (shuttingDown) return;
     shuttingDown = true;
-    log.info('shutting down', { reason });
+    log.info({ reason }, 'shutting down');
     // Force exit if connections refuse to drain.
     const timer = setTimeout(() => process.exit(exitCode), 5000);
     timer.unref();
     server.close(() => {
-      void log.flush().finally(() => process.exit(exitCode));
+      log.flush(() => process.exit(exitCode));
     });
   };
 
@@ -47,12 +43,12 @@ function main(): void {
 
   // A rejected promise nobody awaited is a bug: log it loudly, keep serving.
   process.on('unhandledRejection', (reason) => {
-    log.error('unhandled promise rejection', reason);
+    log.error({ err: reason }, 'unhandled promise rejection');
   });
 
   // After an uncaught exception the process state is unknown: log and exit.
   process.on('uncaughtException', (error) => {
-    log.error('uncaught exception, exiting', error);
+    log.error({ err: error }, 'uncaught exception, exiting');
     shutdown('uncaughtException', 1);
   });
 }

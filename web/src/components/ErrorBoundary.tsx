@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
-    log.error('ui render crashed', error, { componentStack: info.componentStack ?? undefined });
+    log.error({ err: error, componentStack: info.componentStack }, 'ui render crashed');
   }
 
   private readonly reset = (): void => {

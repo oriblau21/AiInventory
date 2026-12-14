@@ -39,19 +39,22 @@ start on invalid config and lists every problem.
 | `LOG_LEVEL`, `LOG_SINKS`, `LOG_FORMAT` | server | Logger level, sinks (`console`), console format |
 | `CORS_ORIGINS` | server | Allowed browser origins (comma separated) |
 | `VITE_API_BASE_URL` | web | API base path (default `/api`, proxied in dev) |
-| `VITE_LOG_LEVEL`, `VITE_LOG_SINKS` | web | Client logger level and sinks |
+| `VITE_LOG_LEVEL` | web | Client logger level |
 
 ## Cross-cutting pieces
 
-- **Logger facade** (`*/src/logger`): `log.info/warn/error` fans out to pluggable
-  sinks. Console is the only sink today; adding a monitoring tool means adding
-  one sink file, a `LogSinkType` value and its entry in `sinkFactory.ts`.
+- **Logging** ([pino](https://getpino.io) on both sides, `*/src/logger`): structured
+  JSON logs, pretty-printed in dev (`LOG_FORMAT=pretty`). On the server,
+  `LOG_SINKS` values (a `LogSinkType` enum) map to pino transports in
+  `sinkFactory.ts`, so adding a monitoring tool is an enum value plus its
+  transport. `pino-http` assigns request ids and logs each request's outcome.
 - **Errors** (`server/src/errors`, `server/src/middleware/errorHandler.ts`): routes
   throw a typed `AppError(code)`; one handler maps codes to HTTP statuses and
   returns `{ error: { code, message, requestId, details? } }`. Unknown errors are
   logged in full and returned as a generic 500.
-- **Request context**: every request gets an `X-Request-Id` and a child logger;
-  entry and outcome (status, duration) are logged.
+- **Request context**: every request gets an `X-Request-Id` (reused if the
+  caller sent a safe one) and a child logger; entry and outcome (status,
+  duration) are logged.
 - **Client**: one `apiRequest` wrapper turns every failure (network, timeout,
   gateway, server error, malformed response) into an `ApiError` and logs it. An
   error boundary and global handlers report UI crashes.

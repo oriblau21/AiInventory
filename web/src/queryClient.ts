@@ -12,12 +12,12 @@ export const queryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (error, query) => {
       // ApiError is already logged by the client; this catches anything else.
-      if (!(error instanceof ApiError)) log.error('query failed', error, { queryKey: query.queryKey });
+      if (!(error instanceof ApiError)) log.error({ err: error, queryKey: query.queryKey }, 'query failed');
     },
   }),
   mutationCache: new MutationCache({
     onError: (error) => {
-      if (!(error instanceof ApiError)) log.error('mutation failed', error);
+      if (!(error instanceof ApiError)) log.error({ err: error }, 'mutation failed');
     },
   }),
   defaultOptions: {

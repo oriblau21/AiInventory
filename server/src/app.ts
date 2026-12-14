@@ -22,7 +22,7 @@ export function createApp({ config, log }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
 
-  app.use(requestContext(log));
+  app.use(...requestContext(log));
   app.use(
     cors({
       origin: config.CORS_ORIGINS.includes('*') ? true : config.CORS_ORIGINS,

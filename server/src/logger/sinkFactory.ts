@@ -1,17 +1,21 @@
+import type { TransportTargetOptions } from 'pino';
 import type { Env } from '../config/index.js';
-import { consoleSink } from './sinks/console.js';
-import { LogSinkType, type LogSink } from './types.js';
+import { LogSinkType } from './types.js';
 
-type SinkFactory = (config: Env) => LogSink;
+type SinkFactory = (config: Env) => TransportTargetOptions;
 
 /**
- * One factory per sink type. Typed as a full Record, so adding a value to
- * LogSinkType fails to compile until its factory is registered here.
+ * Maps each LOG_SINKS value to a pino transport target. Typed as a full
+ * Record, so a new LogSinkType value fails to compile until it is registered
+ * here. Adding a monitoring tool = an enum value + its pino transport.
  */
 const sinkFactories: Record<LogSinkType, SinkFactory> = {
-  [LogSinkType.Console]: (config) => consoleSink(config.LOG_FORMAT),
+  [LogSinkType.Console]: (config) =>
+    config.LOG_FORMAT === 'pretty'
+      ? { target: 'pino-pretty', options: { colorize: true, singleLine: true, translateTime: 'SYS:HH:MM:ss.l' } }
+      : { target: 'pino/file', options: { destination: 1 } },
 };
 
-export function createSink(type: LogSinkType, config: Env): LogSink {
-  return sinkFactories[type](config);
+export function createSink(type: LogSinkType, config: Env): TransportTargetOptions {
+  return { level: config.LOG_LEVEL, ...sinkFactories[type](config) };
 }

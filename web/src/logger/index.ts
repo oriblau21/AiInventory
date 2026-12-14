@@ -1,17 +1,21 @@
+import { pino, type Logger as PinoLogger } from 'pino';
 import { env, envIssues } from '../config/env';
-import { createLogger } from './logger';
-import { createSink } from './sinkFactory';
 
-export { createLogger, serializeError } from './logger';
-export { createSink } from './sinkFactory';
-export { LogSinkType } from './types';
-export type { Logger, LogSink, LogEntry, LogContext, LogLevel } from './types';
+/** The UI logger is pino (browser build). Errors go under `err`: log.error({ err }, 'msg'). */
+export type Logger = PinoLogger;
 
-const sinks = env.VITE_LOG_SINKS.map((type) => createSink(type, env));
-
-/** The app-wide logger. Import this, never call console directly. */
-export const log = createLogger({ level: env.VITE_LOG_LEVEL, sinks, context: { service: 'web' } });
+/**
+ * App-wide logger. Writes to the browser console today; shipping logs to a
+ * monitoring tool later is pino's `browser.transmit` option, set here only.
+ */
+export const log: Logger = pino({
+  level: env.VITE_LOG_LEVEL,
+  browser: {
+    asObject: true,
+    serialize: true,
+  },
+});
 
 if (envIssues.length > 0) {
-  log.warn('invalid client config, using defaults', { issues: envIssues });
+  log.warn({ issues: envIssues }, 'invalid client config, using defaults');
 }
