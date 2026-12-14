@@ -35,7 +35,7 @@ notice. Allowing or unblocking the app resets the count.
 **Checks:** `pnpm test` (server + web, 326 tests), `pnpm e2e` (Playwright, the main flow in a real browser. First
 run `pnpm --filter ./web exec playwright install chromium`), `pnpm lint`, `pnpm typecheck`.
 
-## Key decisions (most important first)
+## Key decisions, most important first
 
 1. **Aggregate on write.** Ingest updates the per-app rollups in the same transaction, only for newly inserted rows.
    _Trade-off:_ reads stay O(apps) as events grow, at the cost of a slower write and a schema tied to the queries we
