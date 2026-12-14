@@ -3,9 +3,10 @@ import { isEmpty, map } from 'lodash-es';
 import { useEffect } from 'react';
 import { useApp } from '../../api/queries';
 import { ErrorNotice } from '../../components/ErrorNotice';
-import { RiskBadge, VerdictBadge } from '../inventory/badges';
+import { VerdictBadge } from '../inventory/badges';
 import { formatCount, formatDateTime } from '../inventory/format';
 import { ActivityChart } from './ActivityChart';
+import { RiskExplanation } from './RiskExplanation';
 import { VerdictActions } from './VerdictActions';
 
 export interface AppDetailPanelProps {
@@ -83,11 +84,7 @@ export function AppDetailPanel({ tenant, domain, onClose }: AppDetailPanelProps)
               </section>
 
               <section className="panel-section">
-                <div className="exposure">
-                  <span className="stat-label">Risk</span>
-                  <RiskBadge risk={app.data.risk} />
-                  <p className="muted">{app.data.risk.reason}</p>
-                </div>
+                <RiskExplanation risk={app.data.risk} />
                 <div className="stats">
                   <Stat label="Events" value={formatCount(app.data.events)} />
                   <Stat label="Users" value={formatCount(app.data.users)} />

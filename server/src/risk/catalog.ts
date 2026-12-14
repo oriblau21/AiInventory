@@ -1,4 +1,4 @@
-import { has } from 'lodash-es';
+import { get, has } from 'lodash-es';
 
 export interface CatalogEntry {
   name: string;
@@ -52,3 +52,5 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
 };
 
 export const isKnownApp = (domain: string): boolean => has(CATALOG, domain);
+
+export const lookupApp = (domain: string): CatalogEntry | undefined => get(CATALOG, domain);

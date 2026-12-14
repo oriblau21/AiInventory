@@ -73,7 +73,19 @@ describe('GET /apps', () => {
       inputEvents: 2,
       knownVendor: true,
       reason: expect.stringContaining('2 events sent data'),
+      steps: expect.any(Array),
     });
+  });
+
+  it('explains the detail score step by step', async () => {
+    await seedBasic();
+    await patch('/apps/nova-ai-chat.xyz', { verdict: 'blocked' });
+    const res = await get('/apps/nova-ai-chat.xyz');
+    expect(res.body.risk.steps).toEqual([
+      { id: 'exposure', applied: true, score: 0, detail: expect.stringContaining('exposure 0 of 100') },
+      { id: 'catalogFloor', applied: true, score: 34, detail: expect.stringContaining('raised to 34') },
+      { id: 'allowedOverride', applied: false, score: 34, detail: 'Verdict is blocked: no change' },
+    ]);
   });
 
   it('raises an app missing from the catalog to at least medium', async () => {

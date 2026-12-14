@@ -17,7 +17,14 @@ const summary = (domain: string, overrides: Partial<AppSummary> = {}): AppSummar
   lastSeen: '2026-12-10T10:00:00.000Z',
   verdict: 'unreviewed',
   verdictUpdatedAt: null,
-  risk: { score: 80, level: 'high', inputEvents: 4, knownVendor: true, reason: '4 events sent data to this app' },
+  risk: {
+    score: 80,
+    level: 'high',
+    inputEvents: 4,
+    knownVendor: true,
+    reason: '4 events sent data to this app',
+    steps: [],
+  },
   ...overrides,
 });
 
@@ -80,7 +87,14 @@ describe('inventory page', () => {
             summary('chatgpt.com'),
             summary('nova-ai-chat.xyz', {
               verdict: 'blocked',
-              risk: { score: 34, level: 'medium', inputEvents: 1, knownVendor: false, reason: 'Unknown vendor' },
+              risk: {
+                score: 34,
+                level: 'medium',
+                inputEvents: 1,
+                knownVendor: false,
+                reason: 'Unknown vendor',
+                steps: [],
+              },
             }),
           ],
           page: 1,

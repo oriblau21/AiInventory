@@ -106,6 +106,11 @@ raised to at least medium, and `risk.knownVendor` / `risk.reason` say so.
 An app your team has **allowed** scores 0 (low): its risk was reviewed and
 accepted. This beats the catalog floor.
 
+Every score explains itself: `risk.steps` lists the three rules in order
+(`exposure`, `catalogFloor`, `allowedOverride`), each with `applied`, the
+`score` after it and a plain-language `detail`. The detail panel shows them as
+"Why this score".
+
 ### `GET /tenants`
 
 `200 { tenants: ["acme-corp", ...] }`: tenants that have data, sorted, for the
@@ -131,8 +136,8 @@ apps, riskiest first:
   the catalog get an "Unknown vendor" tag.
 - Loading, empty ("no apps yet" vs "no match"), and error states, with the
   request id and a retry.
-- **App details**: click an app to open a side panel with its counts, data
-  exposure and reason, a 30-day events-per-day chart (Recharts), and the top 10
+- **App details**: click an app to open a side panel with its counts, a
+  step-by-step "Why this score", a 30-day events-per-day chart (Recharts), and the top 10
   users. Close with ×, Escape, or a click outside.
 - **Verdicts**: Allow / Block / Mark unreviewed in the panel. After the server
   confirms, the panel and the table refresh (an allowed app drops to 0).

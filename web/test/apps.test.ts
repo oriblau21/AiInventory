@@ -46,7 +46,7 @@ describe('appListSchema', () => {
     lastSeen: '2026-12-02T00:00:00.000Z',
     verdict: 'unreviewed',
     verdictUpdatedAt: null,
-    risk: { score: 50, level: 'medium', inputEvents: 2, knownVendor: true, reason: 'r' },
+    risk: { score: 50, level: 'medium', inputEvents: 2, knownVendor: true, reason: 'r', steps: [] },
   };
   const list = { items: [row], page: 1, pageSize: 25, total: 1, totalPages: 1 };
 
@@ -59,6 +59,11 @@ describe('appListSchema', () => {
     ['an unknown risk level', { ...row, risk: { ...row.risk, level: 'extreme' } }],
     ['a score above 100', { ...row, risk: { ...row.risk, score: 101 } }],
     ['a missing field', { ...row, users: undefined }],
+    [
+      'an unknown risk step',
+      { ...row, risk: { ...row.risk, steps: [{ id: 'magic', applied: true, score: 1, detail: '' }] } },
+    ],
+    ['risk without steps', { ...row, risk: { ...row.risk, steps: undefined } }],
   ])('rejects %s', (_name, item) => {
     expect(appListSchema.safeParse({ ...list, items: [item] }).success).toBe(false);
   });

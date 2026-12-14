@@ -12,12 +12,24 @@ export type RiskLevel = (typeof RISK_LEVELS)[number];
 export type SortField = (typeof SORT_FIELDS)[number];
 export type SortOrder = 'asc' | 'desc';
 
+export const RISK_STEP_IDS = ['exposure', 'catalogFloor', 'allowedOverride'] as const;
+
+/** One rule's effect on the score, in the order the server applied them. */
+export const riskStepSchema = z.object({
+  id: z.enum(RISK_STEP_IDS),
+  applied: z.boolean(),
+  score: z.number().min(0).max(100),
+  detail: z.string(),
+});
+export type RiskStep = z.infer<typeof riskStepSchema>;
+
 export const riskSchema = z.object({
   score: z.number().min(0).max(100),
   level: z.enum(RISK_LEVELS),
   inputEvents: z.number().int().min(0),
   knownVendor: z.boolean(),
   reason: z.string(),
+  steps: z.array(riskStepSchema),
 });
 
 export const appSummarySchema = z.object({

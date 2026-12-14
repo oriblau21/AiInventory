@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Verdict, type AppStats } from '../src/domain/apps.js';
 import { CATALOG, isKnownApp } from '../src/risk/catalog.js';
 import { RISK_THRESHOLDS } from '../src/risk/config.js';
-import { assessTenantRisk, exposurePercentile, levelFor, RiskLevel } from '../src/risk/score.js';
+import { assessTenantRisk, exposurePercentile, levelFor, RiskLevel, RiskStepId } from '../src/risk/score.js';
 
 const app = (appDomain: string, inputCount: number, overrides: Partial<AppStats> = {}): AppStats => ({
   tenantId: 't',
@@ -136,6 +136,76 @@ describe('allowed verdict', () => {
     const after = assessTenantRisk(tenant(Verdict.Allowed));
     expect(after['claude.ai']).toEqual(before['claude.ai']);
     expect(after['perplexity.ai']).toEqual(before['perplexity.ai']);
+  });
+});
+
+describe('score steps (risk explanation)', () => {
+  const steps = (apps: AppStats[], domain: string) => assessTenantRisk(apps)[domain]?.steps ?? [];
+
+  it('always lists the three rules in order, and the last step is the final score', () => {
+    const apps = [
+      app('chatgpt.com', 90),
+      app('nova-ai-chat.xyz', 3),
+      app('claude.ai', 40, { verdict: Verdict.Allowed }),
+    ];
+    const risk = assessTenantRisk(apps);
+    for (const assessment of Object.values(risk)) {
+      expect(map(assessment.steps, 'id')).toEqual([
+        RiskStepId.Exposure,
+        RiskStepId.CatalogFloor,
+        RiskStepId.AllowedOverride,
+      ]);
+      expect(assessment.steps.at(-1)?.score).toBe(assessment.score);
+    }
+  });
+
+  it('explains a known vendor: exposure only, catalog names the vendor', () => {
+    const [exposure, catalog, allowed] = steps([app('chatgpt.com', 90), app('claude.ai', 40)], 'chatgpt.com');
+    expect(exposure).toEqual({
+      id: RiskStepId.Exposure,
+      applied: true,
+      score: 100,
+      detail: '90 events sent data to this app, #1 of 2 apps in this tenant: exposure 100 of 100',
+    });
+    expect(catalog).toEqual({
+      id: RiskStepId.CatalogFloor,
+      applied: false,
+      score: 100,
+      detail: 'ChatGPT by OpenAI is in the catalog of known apps: no change',
+    });
+    expect(allowed).toMatchObject({ applied: false, score: 100, detail: 'Verdict is unreviewed: no change' });
+  });
+
+  it('explains the catalog floor raising an unknown vendor', () => {
+    const [, catalog] = steps([app('nova-ai-chat.xyz', 3), app('chatgpt.com', 90)], 'nova-ai-chat.xyz');
+    expect(catalog).toMatchObject({
+      applied: true,
+      score: 34,
+      detail: 'Not in the catalog of known apps: raised to 34 (medium)',
+    });
+  });
+
+  it('says when the floor matched but the score was already above it', () => {
+    const [, catalog] = steps([app('nova-ai-chat.xyz', 90), app('chatgpt.com', 3)], 'nova-ai-chat.xyz');
+    expect(catalog).toMatchObject({
+      applied: true,
+      score: 100,
+      detail: 'Not in the catalog of known apps: at least 34, already above it',
+    });
+  });
+
+  it('explains the allowed override last, after the floor', () => {
+    const result = steps(
+      [app('nova-ai-chat.xyz', 3, { verdict: Verdict.Allowed }), app('chatgpt.com', 90)],
+      'nova-ai-chat.xyz',
+    );
+    expect(map(result, 'score')).toEqual([0, 34, 0]);
+    expect(result[2]).toMatchObject({ applied: true, detail: 'Allowed by your team: set to 0' });
+  });
+
+  it('explains an app with no data sent', () => {
+    const [exposure] = steps([app('claude.ai', 0), app('chatgpt.com', 5)], 'claude.ai');
+    expect(exposure).toMatchObject({ score: 0, detail: 'No data sent to this app: exposure 0' });
   });
 });
 
