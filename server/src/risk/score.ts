@@ -1,12 +1,30 @@
-import { filter, fromPairs, map, max, round, size } from 'lodash-es';
+import { filter, fromPairs, isUndefined, map, max, round, size } from 'lodash-es';
 import { Verdict, type AppStats } from '../domain/apps.js';
-import { isKnownApp } from './catalog.js';
+import { lookupApp } from './catalog.js';
 import { RISK_THRESHOLDS } from './config.js';
 
 export enum RiskLevel {
   Low = 'low',
   Medium = 'medium',
   High = 'high',
+}
+
+/** The rules that make a score, in the order they apply. */
+export enum RiskStepId {
+  Exposure = 'exposure',
+  CatalogFloor = 'catalogFloor',
+  AllowedOverride = 'allowedOverride',
+}
+
+/** One rule's effect on the score, so the UI can show how it was reached. */
+export interface RiskStep {
+  id: RiskStepId;
+  /** Whether the rule's condition matched (a step that doesn't apply leaves the score as is). */
+  applied: boolean;
+  /** Score after this step. */
+  score: number;
+  /** Plain-language explanation of what this step did and why. */
+  detail: string;
 }
 
 export interface RiskAssessment {
@@ -21,8 +39,10 @@ export interface RiskAssessment {
   inputEvents: number;
   /** Whether the domain is in the curated catalog of known apps. */
   knownVendor: boolean;
-  /** Plain-language explanation for the UI. */
+  /** One-line summary for the UI. */
   reason: string;
+  /** How the score was reached: every rule, in order, applied or not. */
+  steps: RiskStep[];
 }
 
 export const levelFor = (score: number): RiskLevel =>
@@ -53,23 +73,59 @@ const exposureReason = (inputCount: number, rank: number, apps: number): string 
  * - the curated catalog sets a floor: an unknown vendor is never below medium;
  * - an app the team allowed scores 0: the risk was reviewed and accepted.
  *   An explicit decision beats the catalog.
+ * Each rule is returned as a step, so the score explains itself.
  */
 export function assessTenantRisk(apps: readonly AppStats[]): Record<string, RiskAssessment> {
   const inputs = map(apps, 'inputCount');
   const assessments = map(apps, (app) => {
-    const exposure = exposurePercentile(app.inputCount, inputs);
-    const knownVendor = isKnownApp(app.appDomain);
-    const allowed = app.verdict === Verdict.Allowed;
-    const floored = knownVendor ? exposure : (max([exposure, RISK_THRESHOLDS.medium]) ?? exposure);
-    const score = allowed ? 0 : floored;
     const rank = size(filter(inputs, (v) => v > app.inputCount)) + 1;
     const basis = exposureReason(app.inputCount, rank, size(apps));
+    const catalogEntry = lookupApp(app.appDomain);
+    const knownVendor = !isUndefined(catalogEntry);
+    const allowed = app.verdict === Verdict.Allowed;
+
+    const exposure = exposurePercentile(app.inputCount, inputs);
+    const floored = knownVendor ? exposure : (max([exposure, RISK_THRESHOLDS.medium]) ?? exposure);
+    const score = allowed ? 0 : floored;
+
+    const steps: RiskStep[] = [
+      {
+        id: RiskStepId.Exposure,
+        applied: true,
+        score: exposure,
+        detail: app.inputCount === 0 ? 'No data sent to this app: exposure 0' : `${basis}: exposure ${exposure} of 100`,
+      },
+      {
+        id: RiskStepId.CatalogFloor,
+        applied: !knownVendor,
+        score: floored,
+        detail: knownVendor
+          ? `${catalogEntry.name} by ${catalogEntry.vendor} is in the catalog of known apps: no change`
+          : floored === exposure
+            ? `Not in the catalog of known apps: at least ${RISK_THRESHOLDS.medium}, already above it`
+            : `Not in the catalog of known apps: raised to ${RISK_THRESHOLDS.medium} (medium)`,
+      },
+      {
+        id: RiskStepId.AllowedOverride,
+        applied: allowed,
+        score,
+        detail: allowed ? 'Allowed by your team: set to 0' : `Verdict is ${app.verdict}: no change`,
+      },
+    ];
+
     const reason = allowed
       ? `Allowed by your team. ${basis}`
       : knownVendor
         ? basis
         : `Unknown vendor (not in the catalog), so at least medium. ${basis}`;
-    const risk: RiskAssessment = { score, level: levelFor(score), inputEvents: app.inputCount, knownVendor, reason };
+    const risk: RiskAssessment = {
+      score,
+      level: levelFor(score),
+      inputEvents: app.inputCount,
+      knownVendor,
+      reason,
+      steps,
+    };
     return { domain: app.appDomain, risk };
   });
   return fromPairs(map(assessments, (a) => [a.domain, a.risk]));

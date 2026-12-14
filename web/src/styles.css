@@ -395,18 +395,6 @@ button:disabled {
   font-size: 13px;
   margin: 8px 0 0;
 }
-.exposure {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.exposure p {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 13px;
-}
 .stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -450,4 +438,49 @@ button:disabled {
 }
 .top-users .numeric {
   text-align: right;
+}
+
+.risk-explanation {
+  margin-bottom: 16px;
+}
+.risk-explanation h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.risk-steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.risk-step {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 20px 110px 1fr 36px;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+.risk-step::before {
+  content: counter(step);
+  color: var(--muted);
+  font-size: 12px;
+}
+.risk-step-title {
+  font-weight: 600;
+}
+.risk-step-score {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.risk-step-skipped .risk-step-title,
+.risk-step-skipped .risk-step-detail,
+.risk-step-skipped .risk-step-score {
+  color: var(--muted);
+  font-weight: 400;
 }

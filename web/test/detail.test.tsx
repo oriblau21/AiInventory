@@ -20,8 +20,29 @@ const summary = (domain: string, verdict: Verdict, overrides: Partial<AppSummary
   verdictUpdatedAt: null,
   risk:
     verdict === 'allowed'
-      ? { score: 0, level: 'low', inputEvents: 252, knownVendor: true, reason: 'Allowed by your team.' }
-      : { score: 97, level: 'high', inputEvents: 252, knownVendor: true, reason: '252 events sent data to this app' },
+      ? { score: 0, level: 'low', inputEvents: 252, knownVendor: true, reason: 'Allowed by your team.', steps: [] }
+      : {
+          score: 97,
+          level: 'high',
+          inputEvents: 252,
+          knownVendor: true,
+          reason: '252 events sent data to this app',
+          steps: [
+            {
+              id: 'exposure',
+              applied: true,
+              score: 97,
+              detail: '252 events sent data to this app: exposure 97 of 100',
+            },
+            {
+              id: 'catalogFloor',
+              applied: false,
+              score: 97,
+              detail: 'Claude by Anthropic is in the catalog: no change',
+            },
+            { id: 'allowedOverride', applied: false, score: 97, detail: 'Verdict is unreviewed: no change' },
+          ],
+        },
   ...overrides,
 });
 
@@ -129,13 +150,32 @@ describe('app detail panel', () => {
     expect(dialog.getByText('489')).toBeTruthy();
     expect(dialog.getByText('112')).toBeTruthy();
     expect(dialog.getByText('High · 97')).toBeTruthy();
-    expect(dialog.getByText('252 events sent data to this app')).toBeTruthy();
     expect(dialog.getByText('Events per day, last 30 days')).toBeTruthy();
     expect(dialog.getByText('· 34 total')).toBeTruthy(); // 29 days × 1 + 5
     const users = dialog.getAllByRole('row');
     expect(users).toHaveLength(3);
     expect(within(users[1] as HTMLElement).getByText('alice@acme.com')).toBeTruthy();
     expect(within(users[1] as HTMLElement).getByText('29')).toBeTruthy();
+  });
+
+  it('explains the score step by step, dimming rules that did not apply', async () => {
+    stubServer();
+    renderApp();
+    const dialog = within(await openDetail());
+    expect(dialog.getByRole('heading', { name: /Why this score/ })).toBeTruthy();
+    const steps = dialog.getAllByRole('listitem');
+    expect(map(steps, (step) => step.querySelector('.risk-step-title')?.textContent)).toEqual([
+      'Data sent',
+      'Known vendor',
+      'Your verdict',
+    ]);
+    expect(
+      within(steps[0] as HTMLElement).getByText('252 events sent data to this app: exposure 97 of 100'),
+    ).toBeTruthy();
+    expect(within(steps[0] as HTMLElement).getByLabelText('Score after this step: 97')).toBeTruthy();
+    expect(steps[0]?.className).not.toContain('skipped');
+    expect(steps[1]?.className).toContain('risk-step-skipped');
+    expect(steps[2]?.className).toContain('risk-step-skipped');
   });
 
   it('encodes the domain in the detail URL and sends the tenant header', async () => {
@@ -150,7 +190,9 @@ describe('app detail panel', () => {
   it('tags an unknown vendor in the panel', async () => {
     stubServer({
       domain: 'nova-ai-chat.xyz',
-      overrides: { risk: { score: 34, level: 'medium', inputEvents: 1, knownVendor: false, reason: 'Unknown vendor' } },
+      overrides: {
+        risk: { score: 34, level: 'medium', inputEvents: 1, knownVendor: false, reason: 'Unknown vendor', steps: [] },
+      },
     });
     renderApp();
     const dialog = within(await openDetail('nova-ai-chat.xyz'));
