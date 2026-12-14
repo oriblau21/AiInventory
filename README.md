@@ -131,6 +131,11 @@ apps, riskiest first:
   the catalog get an "Unknown vendor" tag.
 - Loading, empty ("no apps yet" vs "no match"), and error states, with the
   request id and a retry.
+- **App details**: click an app to open a side panel with its counts, data
+  exposure and reason, a 30-day events-per-day chart (Recharts), and the top 10
+  users. Close with ×, Escape, or a click outside.
+- **Verdicts**: Allow / Block / Mark unreviewed in the panel. After the server
+  confirms, the panel and the table refresh (an allowed app drops to 0).
 
 ## Data model (SQLite, aggregate on write)
 

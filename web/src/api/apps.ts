@@ -74,3 +74,23 @@ export const listApps = (tenant: string, query: AppListQuery, signal?: AbortSign
     headers: tenantHeader(tenant),
     ...(signal ? { signal } : {}),
   });
+
+export const appDetailSchema = appSummarySchema.extend({
+  topUsers: z.array(z.object({ user: z.string(), events: z.number().int().min(0), lastSeen: z.string() })),
+  /** Exactly 30 UTC days ending today, oldest first; missing days are 0. */
+  daily: z.array(z.object({ day: z.string(), events: z.number().int().min(0) })),
+});
+export type AppDetail = z.infer<typeof appDetailSchema>;
+
+const appPath = (domain: string): string => `/apps/${encodeURIComponent(domain)}`;
+
+export const getApp = (tenant: string, domain: string, signal?: AbortSignal): Promise<AppDetail> =>
+  apiRequest(appPath(domain), { schema: appDetailSchema, headers: tenantHeader(tenant), ...(signal ? { signal } : {}) });
+
+export const setVerdict = (tenant: string, domain: string, verdict: Verdict): Promise<AppSummary> =>
+  apiRequest(appPath(domain), {
+    method: 'PATCH',
+    body: { verdict },
+    schema: appSummarySchema,
+    headers: tenantHeader(tenant),
+  });

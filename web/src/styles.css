@@ -87,3 +87,37 @@ button:disabled { opacity: 0.5; cursor: default; }
   text-align: center; }
 .notice-error { border-color: #f0c4c4; }
 .notice p { margin: 8px 0; }
+
+:root { --chart: #3b6fd4; }
+.inventory tr.clickable { cursor: pointer; }
+.inventory .domain { border: none; background: none; padding: 0; font-weight: 500; color: var(--text); }
+.inventory .domain:hover { background: none; text-decoration: underline; }
+
+.panel-backdrop { position: fixed; inset: 0; background: rgba(29, 35, 48, 0.25); display: flex; justify-content: flex-end; z-index: 10; }
+.panel { width: min(640px, 100%); height: 100%; overflow-y: auto; background: var(--surface);
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.12); padding: 20px 24px; }
+.panel-header { display: flex; justify-content: space-between; align-items: flex-start; }
+.panel-header h2 { margin: 0 0 4px; font-size: 20px; }
+.panel-header .tag { margin-left: 0; }
+.close-button { border: none; font-size: 24px; line-height: 1; padding: 2px 8px; }
+.panel-section { padding: 16px 0; border-bottom: 1px solid var(--border); }
+.panel-section:last-child { border-bottom: none; }
+.panel-section h3 { font-size: 14px; margin: 0 0 8px; }
+.verdict-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.verdict-buttons { display: flex; gap: 8px; }
+.verdict-buttons button[aria-pressed='true'] { font-weight: 600; }
+.action-allow:not(:disabled) { color: var(--ok); border-color: #b9dfc8; }
+.action-block:not(:disabled) { color: var(--danger); border-color: #f0c4c4; }
+.error-text { color: var(--danger); font-size: 13px; margin: 8px 0 0; }
+.exposure { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.exposure p { flex-basis: 100%; margin: 0; font-size: 13px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat-label { font-size: 12px; color: var(--muted); }
+.stat-value { font-size: 15px; font-weight: 600; }
+.chart { margin: 0; }
+.chart figcaption { font-size: 14px; margin-bottom: 8px; }
+.top-users { width: 100%; border-collapse: collapse; font-size: 13px; }
+.top-users th, .top-users td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+.top-users th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.top-users .numeric { text-align: right; }

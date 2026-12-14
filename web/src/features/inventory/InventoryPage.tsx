@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { isEmpty, toLower, trim } from 'lodash-es';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { listApps, type AppListQuery, type RiskLevel, type SortField, type SortOrder, type Verdict } from '../../api/apps';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { log } from '../../logger';
@@ -9,6 +9,7 @@ import { Filters } from './Filters';
 import { InventoryTable } from './InventoryTable';
 import { nextSort, PAGE_SIZE, SEARCH_DEBOUNCE_MS } from './listQuery';
 import { Pagination } from './Pagination';
+import { AppDetailPanel } from '../detail/AppDetailPanel';
 
 export function InventoryPage({ tenant }: { tenant: string }) {
   const [searchInput, setSearchInput] = useState('');
@@ -17,6 +18,8 @@ export function InventoryPage({ tenant }: { tenant: string }) {
   const [sort, setSort] = useState<SortField>('risk');
   const [order, setOrder] = useState<SortOrder>('desc');
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<string | null>(null);
+  const closeDetail = useCallback(() => setSelected(null), []);
   const search = useDebouncedValue(toLower(trim(searchInput)), SEARCH_DEBOUNCE_MS);
 
   const query: AppListQuery = { verdict, risk, search, sort, order, page, pageSize: PAGE_SIZE };
@@ -80,7 +83,7 @@ export function InventoryPage({ tenant }: { tenant: string }) {
         </div>
       ) : (
         <div className={apps.isPlaceholderData ? 'table-wrap loading' : 'table-wrap'} aria-busy={apps.isFetching}>
-          <InventoryTable items={apps.data.items} sort={sort} order={order} onSort={onSort} />
+          <InventoryTable items={apps.data.items} sort={sort} order={order} onSort={onSort} onSelect={setSelected} />
           <Pagination
             page={apps.data.page}
             pageSize={apps.data.pageSize}
@@ -90,6 +93,7 @@ export function InventoryPage({ tenant }: { tenant: string }) {
           />
         </div>
       )}
+      {selected && <AppDetailPanel tenant={tenant} domain={selected} onClose={closeDetail} />}
     </section>
   );
 }
