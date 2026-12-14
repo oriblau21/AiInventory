@@ -23,3 +23,4 @@ It feeds SOLUTION.md.
 | 16 | **lodash (`lodash-es`) for checks and collection helpers** (Ori's principle) | Consistent, readable, well-tested helpers on both sides; ES build tree-shakes in the UI | Hand-written checks |
 | 17 | **Offset pagination** (Ori) | Simple and readable; fine at inventory scale (one row per app) | Cursor pagination (better for huge lists, more complexity) |
 | 18 | **Seed by POSTing to `/events`** | Seeding exercises the real ingest path: validation, dedupe and rollups | Direct DB insert (skips the code under test) |
+| 19 | **Routes / controllers / validation / store layers** (Ori): routers only wire paths and middleware; controllers hold request logic; validation and store are separate modules | Each layer is small and testable on its own; swapping the DB or the HTTP framework touches one layer | Logic inline in route files (first version) |

@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { chunk, get, groupBy, isArray, isString, keys, size, sumBy, toNumber } from 'lodash-es';
 import { loadConfig } from '../src/config/index.js';
 import { createLoggerFromConfig } from '../src/logger/index.js';
-import type { IngestResponse } from '../src/routes/events.js';
+import type { IngestResponse } from '../src/controllers/eventsController.js';
 import { MAX_BATCH_SIZE } from '../src/validation/events.js';
 
 const config = loadConfig();
