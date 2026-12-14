@@ -37,24 +37,18 @@ run `pnpm --filter ./web exec playwright install chromium`), `pnpm lint`, `pnpm 
 
 ## Key decisions (most important first)
 
-1. **Aggregate on write.** Ingest updates per-app rollups (`app_stats`, `app_users`, `app_daily`) in the same
-   transaction, only for newly inserted rows. _Trade-off:_ reads stay O(apps) as events grow, at the cost of a
-   slower write and a schema tied to the queries we serve today.
-2. **Database behind an `InventoryStore` interface, SQLite behind it.** The driver is picked by `DB_DRIVER` through a
-   factory. _Trade-off:_ zero setup for reviewers and a one-file swap to Postgres later, but no real concurrent writers.
-3. **Idempotent, partially accepting ingest.** Dedupe on `(tenant, event_id)`. A batch stores its valid events and
-   lists each rejected one with reasons. Timestamps far in the future or past are rejected. _Trade-off:_ the client
-   must read per-item results, but one bad event never drops a whole batch, and replays are safe.
+1. **Aggregate on write.** Ingest updates the per-app rollups in the same transaction, only for newly inserted rows.
+   _Trade-off:_ reads stay O(apps) as events grow, at the cost of a slower write and a schema tied to the queries we
+   serve today.
+2. **Risk computed at read time** from the rollups. _Trade-off:_ always fresh and nothing to recompute on a verdict
+   change, but it ranks all of a tenant's apps in memory on each list request.
+3. **Idempotent, partially accepting ingest.** Dedupe on tenant and event id. A batch stores its valid events and lists
+   each rejected one with reasons. Timestamps far in the future or past are rejected. _Trade-off:_ the client must
+   read per-item results, but one bad event never drops a whole batch, and replays are safe.
 4. **Tenant from the `X-Tenant-Id` header.** _Trade-off:_ a stand-in for auth that keeps every query tenant-scoped
    now. Real identity is still to do.
-5. **Risk computed at read time** from the rollups (see the hard decision below). _Trade-off:_ always fresh and nothing
-   to recompute on a verdict change, but it ranks all of a tenant's apps in memory on each list request.
-6. **Errors on `http-errors`, logging on `pino`, validation on `zod`** (server and UI responses). _Trade-off:_ three
-   small dependencies instead of hand-written code, in return for one error shape with a request id everywhere.
-7. **UI: side panel instead of a router, refetch after a verdict instead of an optimistic update.** _Trade-off:_ no
-   deep links to an app yet, but the table keeps its state and the score shown is always the server's.
 
-The full log (48 entries with alternatives) is in [docs/DECISIONS.md](docs/DECISIONS.md).
+The full log is in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## One hard decision: the risk score
 
