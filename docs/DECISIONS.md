@@ -31,3 +31,30 @@ It feeds SOLUTION.md.
 | 24 | **Query params**: multi-value filters as `a,b` or repeated params; empty value = no filter; unknown values, bad numbers, `pageSize > 100` → 400 `INVALID_QUERY`; page past the end → 200 with empty items | Strict where a typo would silently show wrong data; forgiving where the intent is clear | Silently ignore bad values (hides bugs); clamp pageSize |
 | 25 | **Verdict states unreviewed / allowed / blocked**; PATCH can reset to unreviewed. Missing / non-string / blank verdict → 400; well-formed but unknown value → 422 `INVALID_VERDICT` with the allowed list. `verdictUpdatedAt` only moves on a real change. Unknown app → 404 (no pre-emptive verdicts yet). Stored verdicts outside the enum read as unreviewed and are logged | Defensive on empty and unknown values (Ori's principle); 422 separates "you sent garbage" from "you sent a value we don't support" | Full verdict history table (who / when / why) — a natural next step for audit |
 | 26 | **`GET /apps/:domain` chart is exactly 30 UTC days ending today, zero-filled**; top users capped at 10 | The UI can render it directly with no gaps; events older than 30 days still count in totals | Return only days with data |
+| 27 | **ESLint on both packages** (Ori), typescript-eslint `recommendedTypeChecked` + `no-explicit-any`, type-only imports, `eqeqeq`, `no-console`; web adds react-hooks and react-refresh. `pnpm lint` must pass with 0 warnings. Test files may read untyped supertest / matcher values | Type-aware rules catch unsafe `any` flows and floating promises that `tsc` allows | Biome (faster, fewer type-aware rules); no lint |
+| 28 | **TypeScript 6.0 instead of 7.0** | typescript-eslint supports TypeScript < 6.1 today; nothing in the code needs 7.0 | Stay on 7.0 without type-aware lint |
+
+## Risk score: the give and take (#20–#23)
+
+**What we chose.** Risk is a single data-exposure number: how many input events (prompts and file uploads sent to the app) the app received, ranked as a percentile among the same tenant's apps. No weights, no vendor catalog, no domain heuristics. Every score returns its basis (`inputEvents`) and a one-line reason.
+
+**How we got here.** The first version mixed several signals (file uploads, data input, user reach, recency, a hand-picked vendor catalog and domain-name heuristics) with tuned weights. Those signals and weights were invented, not taken from the event data or any standard, so the score could not be defended. Ori chose to use only fields the events really carry.
+
+**What we gain**
+- Nothing is guessed: the score is built from one field every event has (`direction`).
+- No weights to tune or defend; the same input always gives the same rank.
+- Easy to explain in the UI: "N events sent data to this app, #rank of n apps in this tenant".
+- Relative to the tenant, so a small and a large customer both get a usable spread of low/medium/high.
+- Cheap: computed at read time from the existing per-app rollups, nothing extra stored.
+
+**What we give up**
+- It measures volume of data sent out, not how trustworthy the vendor is. A sketchy, low-volume app (the seed's `nova-ai-chat.xyz`) scores low.
+- Uploads and typed prompts count the same, although a file can carry much more data.
+- A percentile is relative: an app's score can move when other apps' traffic changes, with no change in its own usage, and "high" in a quiet tenant may be little data in absolute terms.
+- Reach (number of users) and recency are not part of the score.
+
+**How the gaps are covered without guessing**
+- Unknown or new apps are surfaced by sorting on first seen and users, and by the review state (everything starts unreviewed).
+- Bonus work: policy violations (blocked but still used) are flagged separately from risk.
+
+**What would change it later:** a real app-risk feed (vendor reputation, data-retention terms), or content classification from the extension (e.g. "contains PII"). Either one is a new, real input that can be added next to exposure instead of a guessed one.

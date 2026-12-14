@@ -34,7 +34,7 @@ Running `pnpm seed` again is safe: every event is reported as a duplicate.
 
 Each package also runs on its own: `pnpm --filter ./server dev`, `pnpm --filter ./web dev`.
 
-Other scripts: `pnpm build`, `pnpm typecheck`, `pnpm test`.
+Other scripts: `pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm lint` (ESLint, must pass with 0 warnings).
 
 ## API
 

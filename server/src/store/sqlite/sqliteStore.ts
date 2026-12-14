@@ -155,47 +155,62 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
     return accepted;
   });
 
+  /**
+   * better-sqlite3 is synchronous; the store interface is async so network
+   * databases fit. Each call runs through the driver's error mapper and
+   * turns a thrown error into a rejected promise.
+   */
+  const run = <T>(operation: () => T): Promise<T> =>
+    new Promise<T>((resolve) => resolve(withStoreErrors(mapSqliteError, operation)));
+
   return {
     driver: DbDriver.Sqlite,
 
-    async ingestEvents(events) {
-      const received = size(events);
-      log.info({ received }, 'ingest transaction starting');
-      const accepted = withStoreErrors(mapSqliteError, () => ingestTx(events));
-      const result: IngestResult = { received, accepted, duplicates: received - accepted };
-      log.info(result, 'ingest transaction committed');
-      return result;
-    },
+    ingestEvents: (events) =>
+      run(() => {
+        const received = size(events);
+        log.info({ received }, 'ingest transaction starting');
+        const accepted = ingestTx(events);
+        const result: IngestResult = { received, accepted, duplicates: received - accepted };
+        log.info(result, 'ingest transaction committed');
+        return result;
+      }),
 
-    async listApps(tenantId) {
-      return withStoreErrors(mapSqliteError, () => map(selectApps.all(tenantId), toAppStats));
-    },
+    listApps: (tenantId) => run(() => map(selectApps.all(tenantId), toAppStats)),
 
-    async topUsers(tenantId, appDomain, limit) {
-      const rows = withStoreErrors(mapSqliteError, () => selectTopUsers.all(tenantId, appDomain, limit));
-      return map(rows, (r): AppUserStats => ({ user: r.user, eventCount: r.event_count, lastSeen: r.last_seen }));
-    },
+    topUsers: (tenantId, appDomain, limit) =>
+      run(() =>
+        map(
+          selectTopUsers.all(tenantId, appDomain, limit),
+          (r): AppUserStats => ({ user: r.user, eventCount: r.event_count, lastSeen: r.last_seen }),
+        ),
+      ),
 
-    async dailyCounts(tenantId, appDomain, fromDay) {
-      const rows = withStoreErrors(mapSqliteError, () => selectDaily.all(tenantId, appDomain, fromDay));
-      return map(rows, (r): DailyCount => ({ day: r.day, eventCount: r.event_count }));
-    },
+    dailyCounts: (tenantId, appDomain, fromDay) =>
+      run(() =>
+        map(
+          selectDaily.all(tenantId, appDomain, fromDay),
+          (r): DailyCount => ({ day: r.day, eventCount: r.event_count }),
+        ),
+      ),
 
-    async setVerdict(tenantId, appDomain, verdict, at) {
-      log.info({ tenantId, appDomain, verdict }, 'verdict update starting');
-      const changed = withStoreErrors(mapSqliteError, () => updateVerdict.run({ verdict, at, tenantId, appDomain }).changes);
-      if (changed === 0) return null;
-      const row = withStoreErrors(mapSqliteError, () => selectApp.get(tenantId, appDomain));
-      return isUndefined(row) ? null : toAppStats(row);
-    },
+    setVerdict: (tenantId, appDomain, verdict, at) =>
+      run(() => {
+        log.info({ tenantId, appDomain, verdict }, 'verdict update starting');
+        const { changes } = updateVerdict.run({ verdict, at, tenantId, appDomain });
+        const row = changes === 0 ? undefined : selectApp.get(tenantId, appDomain);
+        return isUndefined(row) ? null : toAppStats(row);
+      }),
 
-    async ping() {
-      withStoreErrors(mapSqliteError, () => db.prepare('SELECT 1').get());
-    },
+    ping: () =>
+      run(() => {
+        db.prepare('SELECT 1').get();
+      }),
 
-    async close() {
-      if (db.open) db.close();
-      log.info('store closed');
-    },
+    close: () =>
+      run(() => {
+        if (db.open) db.close();
+        log.info('store closed');
+      }),
   };
 }
