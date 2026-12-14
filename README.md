@@ -34,7 +34,8 @@ Running `pnpm seed` again is safe: every event is reported as a duplicate.
 
 Each package also runs on its own: `pnpm --filter ./server dev`, `pnpm --filter ./web dev`.
 
-Other scripts: `pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm lint` (ESLint, must pass with 0 warnings).
+Other scripts: `pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm lint` (ESLint, must pass with 0 warnings),
+`pnpm format` / `pnpm format:check` (Prettier).
 
 ## API
 
@@ -103,8 +104,7 @@ There are no weights. A hand-curated catalog of known AI apps
 (`server/src/risk/catalog.ts`) only sets a floor: an app that isn't in it is
 raised to at least medium, and `risk.knownVendor` / `risk.reason` say so.
 An app your team has **allowed** scores 0 (low): its risk was reviewed and
-accepted. This beats the catalog floor. The UI labels this score **Data
-exposure**, which is what it measures.
+accepted. This beats the catalog floor.
 
 ### `GET /tenants`
 
@@ -127,10 +127,15 @@ apps, riskiest first:
 - **Sort** by clicking a column header (App, Risk, Events, Users, First / Last
   seen); a second click flips the order.
 - **Pagination**: 25 per page; the current rows stay visible while the next page loads.
-- **Data exposure badge** (the API's risk score) shows level and score; hover for the reason. Apps missing from
+- **Risk badge** shows level and score; hover for the reason. Apps missing from
   the catalog get an "Unknown vendor" tag.
 - Loading, empty ("no apps yet" vs "no match"), and error states, with the
   request id and a retry.
+- **App details**: click an app to open a side panel with its counts, data
+  exposure and reason, a 30-day events-per-day chart (Recharts), and the top 10
+  users. Close with ×, Escape, or a click outside.
+- **Verdicts**: Allow / Block / Mark unreviewed in the panel. After the server
+  confirms, the panel and the table refresh (an allowed app drops to 0).
 
 ## Data model (SQLite, aggregate on write)
 

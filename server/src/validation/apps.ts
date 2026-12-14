@@ -1,4 +1,18 @@
-import { compact, flatMap, get, isArray, isString, isUndefined, join, map, split, toLower, trim, uniq, values } from 'lodash-es';
+import {
+  compact,
+  flatMap,
+  get,
+  isArray,
+  isString,
+  isUndefined,
+  join,
+  map,
+  split,
+  toLower,
+  trim,
+  uniq,
+  values,
+} from 'lodash-es';
 import { z } from 'zod';
 import { Verdict } from '../domain/apps.js';
 import { appError } from '../errors/index.js';

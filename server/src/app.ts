@@ -1,6 +1,7 @@
 import { includes } from 'lodash-es';
 import cors from 'cors';
 import express, { type Express } from 'express';
+import helmet from 'helmet';
 import type { Env } from './config/index.js';
 import type { Logger } from './logger/index.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -27,6 +28,9 @@ const JSON_BODY_LIMIT = '1mb';
 export function createApp({ config, log, store }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
+  // Standard security headers (CSP, nosniff, frame-ancestors, HSTS...). The API
+  // only serves JSON, so the defaults cost nothing and harden error pages too.
+  app.use(helmet());
 
   app.use(...requestContext(log));
   app.use(

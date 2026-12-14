@@ -30,7 +30,9 @@ export function App() {
           <InventoryPage key={tenant} tenant={tenant} />
         ) : (
           <div className="empty">
-            <p>No data yet. Seed it with <code>pnpm seed:generate && pnpm seed</code>.</p>
+            <p>
+              No data yet. Seed it with <code>pnpm seed:generate && pnpm seed</code>.
+            </p>
           </div>
         )}
       </main>

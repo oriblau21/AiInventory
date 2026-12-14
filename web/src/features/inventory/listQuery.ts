@@ -7,7 +7,8 @@ export const SEARCH_DEBOUNCE_MS = 300;
 export const defaultOrder = (field: SortField): SortOrder => (field === 'domain' ? 'asc' : 'desc');
 
 /** Clicking the active column flips its order; another column starts at its default. */
-export const nextSort = (current: { sort: SortField; order: SortOrder }, field: SortField) => ({
-  sort: field,
-  order: field === current.sort ? (current.order === 'asc' ? 'desc' : 'asc') : defaultOrder(field),
-} as const);
+export const nextSort = (current: { sort: SortField; order: SortOrder }, field: SortField) =>
+  ({
+    sort: field,
+    order: field === current.sort ? (current.order === 'asc' ? 'desc' : 'asc') : defaultOrder(field),
+  }) as const;

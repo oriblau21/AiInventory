@@ -24,10 +24,7 @@ export function withStoreErrors<T>(mapError: DriverErrorMapper, operation: () =>
 }
 
 /** Async variant for drivers with promise-based APIs. */
-export async function withStoreErrorsAsync<T>(
-  mapError: DriverErrorMapper,
-  operation: () => Promise<T>,
-): Promise<T> {
+export async function withStoreErrorsAsync<T>(mapError: DriverErrorMapper, operation: () => Promise<T>): Promise<T> {
   try {
     return await operation();
   } catch (error) {

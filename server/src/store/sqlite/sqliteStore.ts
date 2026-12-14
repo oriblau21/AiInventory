@@ -33,8 +33,6 @@ interface AppStatsRow {
 
 const VERDICTS: string[] = values(Verdict);
 
-
-
 /** UTC calendar day of an epoch-ms timestamp. */
 const utcDay = (ts: number): string => new Date(ts).toISOString().slice(0, 10);
 
@@ -137,7 +135,14 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
     let accepted = 0;
     for (const e of events) {
       const inserted = insertEvent.run(
-        e.tenantId, e.eventId, e.user, e.appDomain, e.timestamp, e.direction, e.contentType, receivedAt,
+        e.tenantId,
+        e.eventId,
+        e.user,
+        e.appDomain,
+        e.timestamp,
+        e.direction,
+        e.contentType,
+        receivedAt,
       );
       if (inserted.changes === 0) continue; // duplicate event_id
       accepted += 1;
@@ -185,18 +190,19 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
 
     topUsers: (tenantId, appDomain, limit) =>
       run(() =>
-        map(
-          selectTopUsers.all(tenantId, appDomain, limit),
-          (r): AppUserStats => ({ user: r.user, eventCount: r.event_count, lastSeen: r.last_seen }),
-        ),
+        map(selectTopUsers.all(tenantId, appDomain, limit), (r): AppUserStats => ({
+          user: r.user,
+          eventCount: r.event_count,
+          lastSeen: r.last_seen,
+        })),
       ),
 
     dailyCounts: (tenantId, appDomain, fromDay) =>
       run(() =>
-        map(
-          selectDaily.all(tenantId, appDomain, fromDay),
-          (r): DailyCount => ({ day: r.day, eventCount: r.event_count }),
-        ),
+        map(selectDaily.all(tenantId, appDomain, fromDay), (r): DailyCount => ({
+          day: r.day,
+          eventCount: r.event_count,
+        })),
       ),
 
     setVerdict: (tenantId, appDomain, verdict, at) =>

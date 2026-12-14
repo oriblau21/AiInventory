@@ -4,12 +4,7 @@ import { env } from '../config/env';
 import { log } from '../logger';
 
 /** Error codes the client can surface. Server codes pass through as strings. */
-export type ClientErrorCode =
-  | 'NETWORK_ERROR'
-  | 'TIMEOUT'
-  | 'SERVER_UNAVAILABLE'
-  | 'INVALID_RESPONSE'
-  | 'HTTP_ERROR';
+export type ClientErrorCode = 'NETWORK_ERROR' | 'TIMEOUT' | 'SERVER_UNAVAILABLE' | 'INVALID_RESPONSE' | 'HTTP_ERROR';
 
 /** Gateway statuses: a proxy answered but our server did not. */
 const GATEWAY_STATUSES = new Set([502, 503, 504]);
@@ -104,7 +99,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions<T>): P
       : GATEWAY_STATUSES.has(response.status)
         ? new ApiError(response.status, 'SERVER_UNAVAILABLE', 'The server is unavailable', requestId)
         : new ApiError(response.status, 'HTTP_ERROR', `Request failed with status ${response.status}`, requestId);
-    if (response.status >= 500) reqLog.error({ err: apiError, status: response.status, requestId }, 'api request failed');
+    if (response.status >= 500)
+      reqLog.error({ err: apiError, status: response.status, requestId }, 'api request failed');
     else reqLog.warn({ status: response.status, code: apiError.code, requestId }, 'api request rejected');
     throw apiError;
   }

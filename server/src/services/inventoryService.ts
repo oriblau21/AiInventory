@@ -1,4 +1,17 @@
-import { ceil, filter, find, includes, isEmpty, isUndefined, map, orderBy, range, reverse, size, slice } from 'lodash-es';
+import {
+  ceil,
+  filter,
+  find,
+  includes,
+  isEmpty,
+  isUndefined,
+  map,
+  orderBy,
+  range,
+  reverse,
+  size,
+  slice,
+} from 'lodash-es';
 import type { AppStats, Verdict } from '../domain/apps.js';
 import { appError } from '../errors/index.js';
 import type { Logger } from '../logger/index.js';

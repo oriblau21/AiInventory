@@ -49,10 +49,7 @@ describe('apiRequest', () => {
   });
 
   it('maps a server error body to ApiError with code, message and request id', async () => {
-    vi.stubGlobal(
-      'fetch',
-      respond(404, { error: { code: 'NOT_FOUND', message: 'App not found', requestId: 'r-1' } }),
-    );
+    vi.stubGlobal('fetch', respond(404, { error: { code: 'NOT_FOUND', message: 'App not found', requestId: 'r-1' } }));
     const err = await failure(apiRequest('/x', { schema }));
     expect(err).toMatchObject({ status: 404, code: 'NOT_FOUND', message: 'App not found', requestId: 'r-1' });
     expect(log.warn).toHaveBeenCalled();

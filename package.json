@@ -15,6 +15,11 @@
     "start": "pnpm --filter ./server start",
     "seed:generate": "pnpm --filter ./server seed:generate",
     "seed": "pnpm --filter ./server seed",
-    "lint": "pnpm -r lint"
+    "lint": "pnpm -r lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
   }
 }

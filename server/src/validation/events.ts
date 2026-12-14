@@ -1,4 +1,19 @@
-import { forEach, get, isArray, isEmpty, isPlainObject, isString, isUndefined, join, map, replace, size, toLower, trim, truncate } from 'lodash-es';
+import {
+  forEach,
+  get,
+  isArray,
+  isEmpty,
+  isPlainObject,
+  isString,
+  isUndefined,
+  join,
+  map,
+  replace,
+  size,
+  toLower,
+  trim,
+  truncate,
+} from 'lodash-es';
 import { z } from 'zod';
 import { ContentType, Direction, type DiscoveryEvent } from '../domain/events.js';
 import { appError } from '../errors/index.js';
@@ -22,7 +37,10 @@ export const appDomainSchema = normalized
 
 /** Wire format of one event (snake_case, as the extension sends it). Unknown fields are ignored. */
 export const rawEventSchema = z.object({
-  event_id: z.string().transform((value) => trim(value)).pipe(z.string().regex(EVENT_ID, 'must be 1-128 chars of [A-Za-z0-9._:-]')),
+  event_id: z
+    .string()
+    .transform((value) => trim(value))
+    .pipe(z.string().regex(EVENT_ID, 'must be 1-128 chars of [A-Za-z0-9._:-]')),
   tenant_id: normalized.optional(),
   user: normalized.pipe(z.string().min(1, 'must not be empty').max(320)),
   app_domain: appDomainSchema,

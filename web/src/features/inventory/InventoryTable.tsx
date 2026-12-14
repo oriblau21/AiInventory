@@ -7,21 +7,23 @@ interface Column {
   title: string;
   sort?: SortField;
   numeric?: boolean;
-  render: (app: AppSummary) => React.ReactNode;
+  render: (app: AppSummary, onSelect: (domain: string) => void) => React.ReactNode;
 }
 
 const COLUMNS: Column[] = [
   {
     title: 'App',
     sort: 'domain',
-    render: (app) => (
+    render: (app, onSelect) => (
       <>
-        <span className="domain">{app.domain}</span>
+        <button type="button" className="domain" onClick={() => onSelect(app.domain)}>
+          {app.domain}
+        </button>
         {!app.risk.knownVendor && <span className="tag">Unknown vendor</span>}
       </>
     ),
   },
-  { title: 'Data exposure', sort: 'risk', render: (app) => <RiskBadge risk={app.risk} /> },
+  { title: 'Risk', sort: 'risk', render: (app) => <RiskBadge risk={app.risk} /> },
   { title: 'Verdict', render: (app) => <VerdictBadge verdict={app.verdict} /> },
   { title: 'Events', sort: 'events', numeric: true, render: (app) => formatCount(app.events) },
   { title: 'Users', sort: 'users', numeric: true, render: (app) => formatCount(app.users) },
@@ -49,12 +51,14 @@ export interface InventoryTableProps {
   sort: SortField;
   order: SortOrder;
   onSort: (field: SortField) => void;
+  /** Opens the app's details. */
+  onSelect: (domain: string) => void;
 }
 
 const ariaSort = (active: boolean, order: SortOrder) =>
   active ? (order === 'asc' ? 'ascending' : 'descending') : 'none';
 
-export function InventoryTable({ items, sort, order, onSort }: InventoryTableProps) {
+export function InventoryTable({ items, sort, order, onSort, onSelect }: InventoryTableProps) {
   return (
     <table className="inventory">
       <thead>
@@ -84,10 +88,10 @@ export function InventoryTable({ items, sort, order, onSort }: InventoryTablePro
       </thead>
       <tbody>
         {map(items, (app) => (
-          <tr key={app.domain}>
+          <tr key={app.domain} className="clickable" onClick={() => onSelect(app.domain)}>
             {map(COLUMNS, (column) => (
               <td key={column.title} className={column.numeric ? 'numeric' : undefined}>
-                {column.render(app)}
+                {column.render(app, onSelect)}
               </td>
             ))}
           </tr>

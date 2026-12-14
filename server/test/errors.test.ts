@@ -172,13 +172,23 @@ describe('SQLite error mapper', () => {
   );
 
   it('withStoreErrors translates mapped errors, passes unknown and HttpErrors through', () => {
-    expect(() => withStoreErrors(mapSqliteError, () => { throw sqliteError('SQLITE_BUSY'); })).toThrow(
-      expect.objectContaining({ status: 503 }),
-    );
+    expect(() =>
+      withStoreErrors(mapSqliteError, () => {
+        throw sqliteError('SQLITE_BUSY');
+      }),
+    ).toThrow(expect.objectContaining({ status: 503 }));
     const raw = new Error('raw');
-    expect(() => withStoreErrors(mapSqliteError, () => { throw raw; })).toThrow(raw);
+    expect(() =>
+      withStoreErrors(mapSqliteError, () => {
+        throw raw;
+      }),
+    ).toThrow(raw);
     const http = appError(404, 'NOT_FOUND', 'nope');
-    expect(() => withStoreErrors(mapSqliteError, () => { throw http; })).toThrow(http);
+    expect(() =>
+      withStoreErrors(mapSqliteError, () => {
+        throw http;
+      }),
+    ).toThrow(http);
     expect(withStoreErrors(mapSqliteError, () => 42)).toBe(42);
   });
 });
