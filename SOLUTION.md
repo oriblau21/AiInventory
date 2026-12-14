@@ -76,10 +76,16 @@ rank high until someone allows them, and the score is relative, so a tenant with
 
 ## What I'd do next
 
-1. **Real auth and tenant isolation** (tenant from the session, not a header), then rate limiting per tenant.
-2. CI running lint, typecheck, tests and e2e on every PR.
-3. Shared API types between server and UI (one zod package) and proper DB migrations.
-4. Deep links (URL state for filters and the open app), and distinct users seen after a block.
+1. **Precompute the risk score asynchronously.** Today `GET /apps` scores, filters and pages all of a tenant's apps in
+   memory on every request, because a percentile needs every app. I'd store the score in `app_stats` and have a
+   worker recompute the tenant's ranks after each ingest batch or verdict change. The list then becomes a plain
+   indexed SQL query (`WHERE` / `ORDER BY` / `LIMIT`), and its cost no longer grows with the number of apps.
+2. **Put a queue in front of ingest.** `POST /events` would validate, enqueue and return 202. Workers would write in
+   large batches, so bursts don't hit the database directly and writers can scale on their own.
+3. **Move storage off SQLite** through the store interface: a database with many writers for the rollups, raw events
+   partitioned by tenant and day with a retention TTL.
+4. **Isolate tenants:** take the tenant from real auth, and add per-tenant rate limits and quotas so one noisy tenant
+   can't slow the others.
 
 ## At 10M events/day across hundreds of tenants
 
