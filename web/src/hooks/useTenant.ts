@@ -1,7 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
 import { includes, isNull, isString } from 'lodash-es';
 import { useCallback, useState } from 'react';
-import { listTenants } from '../api/tenants';
+import { useTenants } from '../api/queries';
 import { log } from '../logger';
 
 const STORAGE_KEY = 'shadow-ai.tenant';
@@ -20,7 +19,7 @@ const readStored = (): string | null => {
  * to the first one. Stands in for the signed-in user's organization.
  */
 export function useTenant() {
-  const tenantsQuery = useQuery({ queryKey: ['tenants'], queryFn: ({ signal }) => listTenants(signal) });
+  const tenantsQuery = useTenants();
   const [chosen, setChosen] = useState<string | null>(readStored);
 
   const tenants = tenantsQuery.data ?? [];

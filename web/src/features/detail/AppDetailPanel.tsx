@@ -1,8 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import { FocusTrap } from 'focus-trap-react';
 import { isEmpty, map } from 'lodash-es';
 import { useEffect } from 'react';
-import { getApp } from '../../api/apps';
+import { useApp } from '../../api/queries';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { RiskBadge, VerdictBadge } from '../inventory/badges';
 import { formatCount, formatDateTime } from '../inventory/format';
@@ -26,10 +25,7 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
 
 /** Side panel for one app: aggregates, risk, verdict, 30-day chart, top users. */
 export function AppDetailPanel({ tenant, domain, onClose }: AppDetailPanelProps) {
-  const app = useQuery({
-    queryKey: ['app', tenant, domain],
-    queryFn: ({ signal }) => getApp(tenant, domain, signal),
-  });
+  const app = useApp(tenant, domain);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

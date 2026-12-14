@@ -1,7 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { map } from 'lodash-es';
-import { setVerdict, type Verdict } from '../../api/apps';
-import { log } from '../../logger';
+import type { Verdict } from '../../api/apps';
+import { useSetVerdict } from '../../api/queries';
 
 const ACTIONS: Array<{ verdict: Verdict; label: string; className: string }> = [
   { verdict: 'allowed', label: 'Allow', className: 'action-allow' },
@@ -17,18 +16,7 @@ export interface VerdictActionsProps {
 
 /** Sets the verdict, then refreshes the inventory and this app (risk depends on it). */
 export function VerdictActions({ tenant, domain, current }: VerdictActionsProps) {
-  const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: (verdict: Verdict) => {
-      log.info({ tenant, domain, verdict }, 'verdict change requested');
-      return setVerdict(tenant, domain, verdict);
-    },
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['apps', tenant] }),
-        queryClient.invalidateQueries({ queryKey: ['app', tenant, domain] }),
-      ]),
-  });
+  const mutation = useSetVerdict(tenant, domain);
 
   return (
     <div className="verdict-actions">

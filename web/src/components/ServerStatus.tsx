@@ -1,15 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
 import { isUnavailable } from '../api/client';
-import { getHealth } from '../api/health';
+import { useHealth } from '../api/queries';
 
 /** Small header badge showing whether the API is reachable. */
 export function ServerStatus() {
-  const { data, error, isPending } = useQuery({
-    queryKey: ['health'],
-    queryFn: ({ signal }) => getHealth(signal),
-    refetchInterval: 30_000,
-    retry: false,
-  });
+  const { data, error, isPending } = useHealth();
 
   if (isPending) return <span className="status status-pending">Connecting…</span>;
   if (error) {

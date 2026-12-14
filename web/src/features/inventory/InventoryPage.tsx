@@ -1,14 +1,7 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { isEmpty, toLower, trim } from 'lodash-es';
 import { useCallback, useState } from 'react';
-import {
-  listApps,
-  type AppListQuery,
-  type RiskLevel,
-  type SortField,
-  type SortOrder,
-  type Verdict,
-} from '../../api/apps';
+import { type AppListQuery, type RiskLevel, type SortField, type SortOrder, type Verdict } from '../../api/apps';
+import { useApps } from '../../api/queries';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { log } from '../../logger';
 import { ErrorNotice } from '../../components/ErrorNotice';
@@ -30,12 +23,7 @@ export function InventoryPage({ tenant }: { tenant: string }) {
   const search = useDebouncedValue(toLower(trim(searchInput)), SEARCH_DEBOUNCE_MS);
 
   const query: AppListQuery = { verdict, risk, search, sort, order, page, pageSize: PAGE_SIZE };
-  const apps = useQuery({
-    queryKey: ['apps', tenant, query],
-    queryFn: ({ signal }) => listApps(tenant, query, signal),
-    // Keep the current rows on screen while the next page / sort loads.
-    placeholderData: keepPreviousData,
-  });
+  const apps = useApps(tenant, query);
 
   // Any change to what is shown starts again from page 1.
   const resetting =

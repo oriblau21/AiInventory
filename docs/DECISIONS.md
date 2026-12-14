@@ -46,6 +46,8 @@ It feeds SOLUTION.md.
 | 39 | **Prettier for formatting** (one root config: single quotes, trailing commas, 120 columns), `eslint-config-prettier` so ESLint only checks code. Markdown is left out so the decision tables stay hand-written | Formatting is never a review topic; one tool owns it | ESLint stylistic rules (slower, more config) |
 | 40 | **`helmet` security headers** on every response (nosniff, CSP, frame options, HSTS) | Standard Express hardening; the API only returns JSON, so the defaults cost nothing | Hand-set headers; rate limiting and real auth are listed as next steps |
 | 41 | **Focus trap in the detail panel** (`focus-trap-react`) | Keyboard users stay inside the open dialog, and focus returns to the app they opened on close (WAI-ARIA dialog pattern) | Native `<dialog>.showModal()` (traps focus too, but jsdom can't test it and it changes the styling model) |
+| 42 | **All TanStack queries and mutations live in custom hooks** (`web/src/api/queries.ts`: `useApps`, `useApp`, `useSetVerdict`, ...) **with one query-key factory**; app keys nest under the tenant | Components only render; cache keys are defined once; one invalidation of a tenant's key refreshes its list and details | Inline `useQuery` in components (first version) |
+| 43 | **Functions over classes**: React function components with hooks; on the server, factory functions returning plain objects (`createAppsController`, `createSqliteStore`). Classes only where the platform needs them (`ErrorBoundary`, custom `Error` types) | React's recommended style; factories give the same injection and testability as classes without `this` binding | Class components (legacy in React); class-based services (NestJS style) |
 
 ## Risk score: the give and take (#20–#23)
 
