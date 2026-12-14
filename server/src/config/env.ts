@@ -1,6 +1,7 @@
 import { compact, join, map, split, trim } from 'lodash-es';
 import { z } from 'zod';
 import { LogSinkType } from '../logger/types.js';
+import { DbDriver } from '../store/types.js';
 
 /**
  * Environment configuration. Every setting the server reads from the
@@ -10,8 +11,6 @@ import { LogSinkType } from '../logger/types.js';
 
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 
-/** Store drivers the server knows how to build. Extend when adding a driver. */
-export const DB_DRIVERS = ['sqlite'] as const;
 
 /** Splits "a, b,c" into trimmed, non-empty parts. */
 const commaSeparated = z.string().transform((raw) => compact(map(split(raw, ','), trim)));
@@ -20,7 +19,7 @@ export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
 
-  DB_DRIVER: z.enum(DB_DRIVERS).default('sqlite'),
+  DB_DRIVER: z.enum(DbDriver).default(DbDriver.Sqlite),
   DB_URL: z.string().trim().min(1).default('./data/inventory.db'),
 
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
