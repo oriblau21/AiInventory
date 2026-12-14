@@ -101,16 +101,20 @@ rank high until someone allows them, and the score is relative, so a tenant with
 
 ## How AI was used
 
-I worked with Claude Code as a pair: I directed and decided, the AI proposed, implemented and tested.
+Claude Code was my pair throughout. I set the direction and made the calls; it proposed options, implemented and
+tested. The work ran in three phases:
 
-1. **Brainstorm** the requirements, limitations and risks at scale, the risk score, edge cases, technologies and
-   the architecture.
-2. **Discuss trade-offs** of solutions and technical choices, and set the technical principles: factory pattern,
-   lean code, project structure and style preferences.
-3. **Brainstorm the user experience and journey**, and prioritize the bonus feature options.
-4. **Experiment with the seed data** to understand its edge cases and choose the approach.
-5. **Break the work down** into deliverable milestones.
-6. **Implement and review** each feature in a cycle, adding tests and testing manually to confirm each step.
+1. **Design before code.**
+   - _Problem:_ the requirements, edge cases, and where the design would break at scale.
+   - _Data:_ ran experiments on the seed to find its traps (duplicate ids with a fresh timestamp, three tenants,
+     planted unknown domains). These shaped dedupe, tenant scoping and the risk score.
+   - _Product:_ the reviewer's journey through the UI, and the bonus options ranked by customer value.
+2. **Ground rules.** We weighed the trade-offs of each technology and architecture choice, then fixed the
+   principles: swappable components through factories, lean code, a layered project structure, and a consistent
+   style. They are recorded in `docs/DECISIONS.md` and `CLAUDE.md`.
+3. **Build in milestones.** The work was split into small deliverable milestones. Each went through the same loop:
+   agree on the tests, implement, review the PR, test by hand, merge. Reviews often sent the design back. The risk
+   score went through four versions before it was simple and defensible.
 
 ## Time
 
