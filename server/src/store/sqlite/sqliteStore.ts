@@ -1,7 +1,8 @@
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { size } from 'lodash-es';
+import { includes, isUndefined, map, size, values } from 'lodash-es';
+import { Verdict, type AppStats, type AppUserStats, type DailyCount } from '../../domain/apps.js';
 import { ContentType, Direction, type DiscoveryEvent, type IngestResult } from '../../domain/events.js';
 import type { Logger } from '../../logger/index.js';
 import { withStoreErrors } from '../errors.js';
@@ -16,6 +17,23 @@ export interface SqliteStoreOptions {
 }
 
 const MEMORY = ':memory:';
+
+interface AppStatsRow {
+  tenant_id: string;
+  app_domain: string;
+  event_count: number;
+  input_count: number;
+  file_count: number;
+  user_count: number;
+  first_seen: number;
+  last_seen: number;
+  verdict: string;
+  verdict_updated_at: number | null;
+}
+
+const VERDICTS: string[] = values(Verdict);
+
+
 
 /** UTC calendar day of an epoch-ms timestamp. */
 const utcDay = (ts: number): string => new Date(ts).toISOString().slice(0, 10);
@@ -65,6 +83,47 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
      ON CONFLICT (tenant_id, app_domain, day) DO UPDATE SET event_count = event_count + 1`,
   );
 
+  const APP_COLUMNS = `tenant_id, app_domain, event_count, input_count, file_count, user_count,
+    first_seen, last_seen, verdict, verdict_updated_at`;
+  const selectApps = db.prepare<[string], AppStatsRow>(`SELECT ${APP_COLUMNS} FROM app_stats WHERE tenant_id = ?`);
+  const selectApp = db.prepare<[string, string], AppStatsRow>(
+    `SELECT ${APP_COLUMNS} FROM app_stats WHERE tenant_id = ? AND app_domain = ?`,
+  );
+  const selectTopUsers = db.prepare<[string, string, number], { user: string; event_count: number; last_seen: number }>(
+    `SELECT user, event_count, last_seen FROM app_users WHERE tenant_id = ? AND app_domain = ?
+     ORDER BY event_count DESC, last_seen DESC, user ASC LIMIT ?`,
+  );
+  const selectDaily = db.prepare<[string, string, string], { day: string; event_count: number }>(
+    `SELECT day, event_count FROM app_daily WHERE tenant_id = ? AND app_domain = ? AND day >= ? ORDER BY day`,
+  );
+  // verdict_updated_at only moves when the verdict actually changes.
+  const updateVerdict = db.prepare<[{ verdict: string; at: number; tenantId: string; appDomain: string }]>(
+    `UPDATE app_stats
+     SET verdict_updated_at = CASE WHEN verdict = @verdict THEN verdict_updated_at ELSE @at END, verdict = @verdict
+     WHERE tenant_id = @tenantId AND app_domain = @appDomain`,
+  );
+
+  /** Defensive: an unexpected stored verdict reads as unreviewed (and is logged) rather than crashing. */
+  const toAppStats = (row: AppStatsRow): AppStats => {
+    let verdict = row.verdict as Verdict;
+    if (!includes(VERDICTS, row.verdict)) {
+      log.warn({ appDomain: row.app_domain, verdict: row.verdict }, 'unknown stored verdict, treating as unreviewed');
+      verdict = Verdict.Unreviewed;
+    }
+    return {
+      tenantId: row.tenant_id,
+      appDomain: row.app_domain,
+      eventCount: row.event_count,
+      inputCount: row.input_count,
+      fileCount: row.file_count,
+      userCount: row.user_count,
+      firstSeen: row.first_seen,
+      lastSeen: row.last_seen,
+      verdict,
+      verdictUpdatedAt: row.verdict_updated_at,
+    };
+  };
+
   /**
    * One transaction per batch: an event's rollups are updated only if the
    * event row itself was new, so duplicates (including the seed's re-sent
@@ -96,25 +155,62 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
     return accepted;
   });
 
+  /**
+   * better-sqlite3 is synchronous; the store interface is async so network
+   * databases fit. Each call runs through the driver's error mapper and
+   * turns a thrown error into a rejected promise.
+   */
+  const run = <T>(operation: () => T): Promise<T> =>
+    new Promise<T>((resolve) => resolve(withStoreErrors(mapSqliteError, operation)));
+
   return {
     driver: DbDriver.Sqlite,
 
-    async ingestEvents(events) {
-      const received = size(events);
-      log.info({ received }, 'ingest transaction starting');
-      const accepted = withStoreErrors(mapSqliteError, () => ingestTx(events));
-      const result: IngestResult = { received, accepted, duplicates: received - accepted };
-      log.info(result, 'ingest transaction committed');
-      return result;
-    },
+    ingestEvents: (events) =>
+      run(() => {
+        const received = size(events);
+        log.info({ received }, 'ingest transaction starting');
+        const accepted = ingestTx(events);
+        const result: IngestResult = { received, accepted, duplicates: received - accepted };
+        log.info(result, 'ingest transaction committed');
+        return result;
+      }),
 
-    async ping() {
-      withStoreErrors(mapSqliteError, () => db.prepare('SELECT 1').get());
-    },
+    listApps: (tenantId) => run(() => map(selectApps.all(tenantId), toAppStats)),
 
-    async close() {
-      if (db.open) db.close();
-      log.info('store closed');
-    },
+    topUsers: (tenantId, appDomain, limit) =>
+      run(() =>
+        map(
+          selectTopUsers.all(tenantId, appDomain, limit),
+          (r): AppUserStats => ({ user: r.user, eventCount: r.event_count, lastSeen: r.last_seen }),
+        ),
+      ),
+
+    dailyCounts: (tenantId, appDomain, fromDay) =>
+      run(() =>
+        map(
+          selectDaily.all(tenantId, appDomain, fromDay),
+          (r): DailyCount => ({ day: r.day, eventCount: r.event_count }),
+        ),
+      ),
+
+    setVerdict: (tenantId, appDomain, verdict, at) =>
+      run(() => {
+        log.info({ tenantId, appDomain, verdict }, 'verdict update starting');
+        const { changes } = updateVerdict.run({ verdict, at, tenantId, appDomain });
+        const row = changes === 0 ? undefined : selectApp.get(tenantId, appDomain);
+        return isUndefined(row) ? null : toAppStats(row);
+      }),
+
+    ping: () =>
+      run(() => {
+        db.prepare('SELECT 1').get();
+      }),
+
+    close: () =>
+      run(() => {
+        if (db.open) db.close();
+        log.info('store closed');
+      }),
   };
 }

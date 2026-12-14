@@ -1,4 +1,4 @@
-import { isString, omit } from 'lodash-es';
+import { isString, omit, toString } from 'lodash-es';
 import { randomUUID } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import { pinoHttp } from 'pino-http';
@@ -48,7 +48,7 @@ export function requestContext(log: Logger): RequestHandler[] {
   });
 
   const exposeContext: RequestHandler = (req, res, next) => {
-    res.locals.requestId = String(req.id);
+    res.locals.requestId = toString(req.id);
     res.locals.log = req.log;
     req.log.info({ method: req.method, path: req.path }, 'request received');
     next();

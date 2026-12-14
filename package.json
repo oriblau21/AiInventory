@@ -14,6 +14,7 @@
     "test": "pnpm -r test",
     "start": "pnpm --filter ./server start",
     "seed:generate": "pnpm --filter ./server seed:generate",
-    "seed": "pnpm --filter ./server seed"
+    "seed": "pnpm --filter ./server seed",
+    "lint": "pnpm -r lint"
   }
 }

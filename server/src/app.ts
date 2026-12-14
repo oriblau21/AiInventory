@@ -5,6 +5,7 @@ import type { Env } from './config/index.js';
 import type { Logger } from './logger/index.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { requestContext } from './middleware/requestContext.js';
+import { appsRouter } from './routes/apps.js';
 import { eventsRouter } from './routes/events.js';
 import { healthRouter } from './routes/health.js';
 import type { InventoryStore } from './store/index.js';
@@ -30,6 +31,7 @@ export function createApp({ config, log, store }: AppDeps): Express {
   app.use(
     cors({
       origin: includes(config.CORS_ORIGINS, '*') ? true : config.CORS_ORIGINS,
+      methods: ['GET', 'POST', 'PATCH'],
       exposedHeaders: ['X-Request-Id'],
       allowedHeaders: ['Content-Type', 'X-Tenant-Id', 'X-Request-Id'],
     }),
@@ -38,6 +40,7 @@ export function createApp({ config, log, store }: AppDeps): Express {
 
   app.use(healthRouter(store));
   app.use(eventsRouter(store));
+  app.use(appsRouter(store, log));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -16,7 +16,7 @@ const EVENT_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 const normalized = z.string().transform((value): string => toLower(trim(value)));
 
 /** "https://WWW.ChatGPT.com." is not accepted; "WWW.ChatGPT.com." becomes "chatgpt.com". */
-const appDomain = normalized
+export const appDomainSchema = normalized
   .transform((value) => replace(replace(value, /\.$/, ''), /^www\./, ''))
   .pipe(z.string().regex(HOSTNAME, 'must be a bare hostname such as "chatgpt.com"'));
 
@@ -25,7 +25,7 @@ export const rawEventSchema = z.object({
   event_id: z.string().transform((value) => trim(value)).pipe(z.string().regex(EVENT_ID, 'must be 1-128 chars of [A-Za-z0-9._:-]')),
   tenant_id: normalized.optional(),
   user: normalized.pipe(z.string().min(1, 'must not be empty').max(320)),
-  app_domain: appDomain,
+  app_domain: appDomainSchema,
   timestamp: z.iso.datetime({ offset: true, message: 'must be an ISO-8601 date-time with timezone' }),
   direction: normalized.pipe(z.enum(Direction)),
   content_type: normalized.pipe(z.enum(ContentType)),

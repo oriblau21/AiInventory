@@ -34,7 +34,7 @@ Running `pnpm seed` again is safe: every event is reported as a duplicate.
 
 Each package also runs on its own: `pnpm --filter ./server dev`, `pnpm --filter ./web dev`.
 
-Other scripts: `pnpm build`, `pnpm typecheck`, `pnpm test`.
+Other scripts: `pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm lint` (ESLint, must pass with 0 warnings).
 
 ## API
 
@@ -64,6 +64,44 @@ extension: `event_id, tenant_id?, user, app_domain, timestamp, direction, conten
 | More than 1000 events / body over 1mb | 413 `BATCH_TOO_LARGE` / `PAYLOAD_TOO_LARGE` |
 | Not JSON content type | 415 `UNSUPPORTED_MEDIA_TYPE` |
 | Database unavailable | 503 `SERVICE_UNAVAILABLE` |
+
+### `GET /apps`
+
+Inventory for the tenant: one row per app with aggregates, verdict and risk
+(`score` 0-100, `level`, `inputEvents`, `knownVendor` and a plain-language `reason`).
+
+| Param | Values | Default |
+| --- | --- | --- |
+| `verdict` | `unreviewed`, `allowed`, `blocked` (comma separated or repeated) | all |
+| `risk` | `low`, `medium`, `high` (comma separated or repeated) | all |
+| `search` | substring of the domain (case-insensitive) | none |
+| `sort` | `risk`, `events`, `users`, `lastSeen`, `firstSeen`, `domain` | `risk` |
+| `order` | `asc`, `desc` | `desc` (`asc` for `domain`) |
+| `page`, `pageSize` | page ≥ 1, pageSize 1..100 | 1, 25 |
+
+Response: `{ items, page, pageSize, total, totalPages }`. Invalid values → 400 `INVALID_QUERY`.
+
+### `GET /apps/:domain`
+
+The app's summary plus `topUsers` (top 10 by events) and `daily` (exactly 30
+UTC days ending today, zero-filled). 404 if the tenant never used it, 400
+`INVALID_DOMAIN` for a malformed domain.
+
+### `PATCH /apps/:domain`
+
+Body `{ "verdict": "allowed" | "blocked" | "unreviewed" }` (case-insensitive).
+Returns the updated summary. Missing/blank verdict → 400, unknown value → 422
+`INVALID_VERDICT`, unknown app → 404.
+
+### Risk score
+
+Risk is **data exposure**: how many events sent data (prompts or files) to the
+app, as a percentile among the tenant's apps. 100 = the app that received the
+most data; an app that received none scores 0. Levels split the tenant's apps
+into thirds: low < 34, medium < 67, high ≥ 67 (`server/src/risk/config.ts`).
+There are no weights. A hand-curated catalog of known AI apps
+(`server/src/risk/catalog.ts`) only sets a floor: an app that isn't in it is
+raised to at least medium, and `risk.knownVendor` / `risk.reason` say so.
 
 ### `GET /health`
 
