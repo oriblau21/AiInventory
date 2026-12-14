@@ -10,8 +10,8 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { chunk, get, groupBy, isArray, isString, keys, size, sumBy, toNumber } from 'lodash-es';
 import { loadConfig } from '../src/config/index.js';
-import type { IngestResult } from '../src/domain/events.js';
 import { createLoggerFromConfig } from '../src/logger/index.js';
+import type { IngestResponse } from '../src/routes/events.js';
 import { MAX_BATCH_SIZE } from '../src/validation/events.js';
 
 const config = loadConfig();
@@ -25,7 +25,7 @@ const { values } = parseArgs({
   },
 });
 
-async function postBatch(url: string, tenantId: string, events: unknown[]): Promise<IngestResult> {
+async function postBatch(url: string, tenantId: string, events: unknown[]): Promise<IngestResponse> {
   const response = await fetch(`${url}/events`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Tenant-Id': tenantId },
@@ -35,7 +35,7 @@ async function postBatch(url: string, tenantId: string, events: unknown[]): Prom
   if (!response.ok) {
     throw new Error(`POST /events failed (${response.status}): ${JSON.stringify(body)}`);
   }
-  return body as IngestResult;
+  return body as IngestResponse;
 }
 
 async function main(): Promise<void> {
@@ -52,7 +52,7 @@ async function main(): Promise<void> {
     return isString(tenant) ? tenant : '(missing)';
   });
 
-  const results: IngestResult[] = [];
+  const results: IngestResponse[] = [];
   for (const tenantId of keys(byTenant)) {
     const batches = chunk(byTenant[tenantId] ?? [], batchSize);
     for (const batch of batches) {
@@ -66,6 +66,7 @@ async function main(): Promise<void> {
       received: sumBy(results, 'received'),
       accepted: sumBy(results, 'accepted'),
       duplicates: sumBy(results, 'duplicates'),
+      rejected: sumBy(results, 'rejected'),
       tenants: size(keys(byTenant)),
     },
     'seeding finished',

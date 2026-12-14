@@ -19,6 +19,12 @@ const post = (body: unknown, tenant: string | null = 'acme-corp') => {
   return req.send(body as object);
 };
 
+/** First issue of the first rejected event, from a 400 (all invalid) or a partial 200. */
+const firstIssue = (res: request.Response): { path: string; message: string } => {
+  const rejected = res.status === 200 ? res.body.errors : res.body.error.details.rejected;
+  return rejected[0].issues[0];
+};
+
 const storedEvents = (): number =>
   (ctx.inspect().prepare('SELECT COUNT(*) AS n FROM events').get() as { n: number }).n;
 
@@ -31,13 +37,13 @@ describe('POST /events: happy path', () => {
   it('accepts a single event object', async () => {
     const res = await post(rawEvent());
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ received: 1, accepted: 1, duplicates: 0 });
+    expect(res.body).toEqual({ received: 1, accepted: 1, duplicates: 0, rejected: 0, errors: [] });
   });
 
   it('accepts an array of events', async () => {
     const res = await post(times(5, () => rawEvent()));
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ received: 5, accepted: 5, duplicates: 0 });
+    expect(res.body).toEqual({ received: 5, accepted: 5, duplicates: 0, rejected: 0, errors: [] });
     expect(storedEvents()).toBe(5);
   });
 
@@ -68,7 +74,7 @@ describe('POST /events: duplicates (dedupe on event_id per tenant)', () => {
   it('counts a repeated event_id inside one batch as a duplicate', async () => {
     const e = rawEvent();
     const res = await post([e, e]);
-    expect(res.body).toEqual({ received: 2, accepted: 1, duplicates: 1 });
+    expect(res.body).toEqual({ received: 2, accepted: 1, duplicates: 1, rejected: 0, errors: [] });
     expect(storedEvents()).toBe(1);
   });
 
@@ -76,7 +82,7 @@ describe('POST /events: duplicates (dedupe on event_id per tenant)', () => {
     const e = rawEvent();
     await post([e]);
     const res = await post([e, rawEvent()]);
-    expect(res.body).toEqual({ received: 2, accepted: 1, duplicates: 1 });
+    expect(res.body).toEqual({ received: 2, accepted: 1, duplicates: 1, rejected: 0, errors: [] });
   });
 
   it('ignores a re-sent event with a fresh "now" timestamp (seed quirk): last_seen and counts unchanged', async () => {
@@ -92,7 +98,7 @@ describe('POST /events: duplicates (dedupe on event_id per tenant)', () => {
     const batch = times(10, () => rawEvent());
     await post(batch);
     const res = await post(batch);
-    expect(res.body).toEqual({ received: 10, accepted: 0, duplicates: 10 });
+    expect(res.body).toEqual({ received: 10, accepted: 0, duplicates: 10, rejected: 0, errors: [] });
     expect(storedEvents()).toBe(10);
   });
 
@@ -131,14 +137,18 @@ describe('POST /events: tenant header', () => {
     expect(res.status).toBe(200);
   });
 
-  it('rejects an event whose tenant_id differs from the header, storing nothing', async () => {
-    const res = await post([rawEvent(), rawEvent({ tenant_id: 'globex-industries' })]);
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('INVALID_EVENTS');
-    expect(res.body.error.details.issues).toEqual([
-      { index: 1, path: 'tenant_id', message: 'does not match the X-Tenant-Id header' },
+  it('rejects only the event whose tenant_id differs from the header', async () => {
+    const res = await post([rawEvent(), rawEvent({ event_id: 'foreign-1', tenant_id: 'globex-industries' })]);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ received: 2, accepted: 1, rejected: 1 });
+    expect(res.body.errors).toEqual([
+      {
+        index: 1,
+        eventId: 'foreign-1',
+        issues: [{ path: 'tenant_id', message: 'does not match the X-Tenant-Id header' }],
+      },
     ]);
-    expect(storedEvents()).toBe(0);
+    expect(storedEvents()).toBe(1);
   });
 });
 
@@ -182,11 +192,11 @@ describe('POST /events: batch shape', () => {
     expect(['INVALID_JSON', 'INVALID_EVENTS']).toContain(res.body.error.code);
   });
 
-  it('rejects non-object items in the array', async () => {
+  it('rejects non-object items but stores the valid ones', async () => {
     const res = await post([rawEvent(), 'oops', 7, null]);
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('INVALID_EVENTS');
-    expect(res.body.error.details.totalIssues).toBe(3);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ received: 4, accepted: 1, rejected: 3 });
+    expect(res.body.errors.map((e: { index: number }) => e.index)).toEqual([1, 2, 3]);
   });
 
   it('rejects a non-JSON content type with 415', async () => {
@@ -199,17 +209,33 @@ describe('POST /events: batch shape', () => {
     expect(res.body.error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
   });
 
-  it('is all-or-nothing: one bad event rejects the batch and reports its index', async () => {
-    const res = await post([rawEvent(), rawEvent(), rawEvent({ direction: 'sideways' })]);
+  it('partial acceptance: stores valid events and reports each bad one by index and event_id', async () => {
+    const res = await post([rawEvent(), rawEvent(), rawEvent({ event_id: 'bad-1', direction: 'sideways' })]);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ received: 3, accepted: 2, duplicates: 0, rejected: 1 });
+    expect(res.body.errors[0]).toMatchObject({ index: 2, eventId: 'bad-1' });
+    expect(res.body.errors[0].issues[0].path).toBe('direction');
+    expect(storedEvents()).toBe(2);
+  });
+
+  it('reports received = accepted + duplicates + rejected', async () => {
+    const dup = rawEvent();
+    await post([dup]);
+    const res = await post([dup, rawEvent(), rawEvent({ user: '' })]);
+    expect(res.body).toMatchObject({ received: 3, accepted: 1, duplicates: 1, rejected: 1 });
+  });
+
+  it('returns 400 INVALID_EVENTS listing every event when none is valid', async () => {
+    const res = await post(times(30, () => rawEvent({ user: '' })));
     expect(res.status).toBe(400);
-    expect(res.body.error.details.issues[0]).toMatchObject({ index: 2, path: 'direction' });
+    expect(res.body.error.code).toBe('INVALID_EVENTS');
+    expect(res.body.error.details.rejected).toHaveLength(30);
     expect(storedEvents()).toBe(0);
   });
 
-  it('caps reported issues at 20 but reports the total', async () => {
-    const res = await post(times(30, () => rawEvent({ user: '' })));
-    expect(res.body.error.details.issues).toHaveLength(20);
-    expect(res.body.error.details.totalIssues).toBe(30);
+  it('omits eventId from a rejection when the event_id itself is unreadable', async () => {
+    const res = await post([rawEvent(), rawEvent({ event_id: 42 })]);
+    expect(res.body.errors[0]).not.toHaveProperty('eventId');
   });
 });
 
@@ -219,13 +245,13 @@ describe('POST /events: field validation', () => {
   it.each(REQUIRED)('rejects a missing %s', async (field) => {
     const res = await post(omit(rawEvent(), field));
     expect(res.status).toBe(400);
-    expect(res.body.error.details.issues[0].path).toBe(field);
+    expect(firstIssue(res).path).toBe(field);
   });
 
   it.each(REQUIRED)('rejects an empty or blank %s', async (field) => {
     const res = await post(rawEvent({ [field]: '   ' }));
     expect(res.status).toBe(400);
-    expect(res.body.error.details.issues[0].path).toBe(field);
+    expect(firstIssue(res).path).toBe(field);
   });
 
   it.each(REQUIRED)('rejects a non-string %s (null, number, array, object)', async (field) => {
@@ -243,7 +269,7 @@ describe('POST /events: field validation', () => {
   ])('rejects unknown %s value %j', async (field, value) => {
     const res = await post(rawEvent({ [field]: value }));
     expect(res.status).toBe(400);
-    expect(res.body.error.details.issues[0].path).toBe(field);
+    expect(firstIssue(res).path).toBe(field);
   });
 
   it('accepts enum values case-insensitively', async () => {
@@ -257,7 +283,7 @@ describe('POST /events: field validation', () => {
     async (timestamp) => {
       const res = await post(rawEvent({ timestamp }));
       expect(res.status).toBe(400);
-      expect(res.body.error.details.issues[0].path).toBe('timestamp');
+      expect(firstIssue(res).path).toBe('timestamp');
     },
   );
 
@@ -269,7 +295,7 @@ describe('POST /events: field validation', () => {
   it('rejects a timestamp more than 5 minutes in the future', async () => {
     const res = await post(rawEvent({ timestamp: new Date(Date.now() + 10 * 60_000).toISOString() }));
     expect(res.status).toBe(400);
-    expect(res.body.error.details.issues[0].message).toBe('is in the future');
+    expect(firstIssue(res).message).toBe('is in the future');
   });
 
   it('tolerates small clock skew (1 minute ahead)', async () => {
@@ -280,13 +306,13 @@ describe('POST /events: field validation', () => {
   it('rejects a timestamp older than 365 days', async () => {
     const res = await post(rawEvent({ timestamp: hoursAgo(24 * 400) }));
     expect(res.status).toBe(400);
-    expect(res.body.error.details.issues[0].path).toBe('timestamp');
+    expect(firstIssue(res).path).toBe('timestamp');
   });
 
   it.each(['has space', 'a'.repeat(129), 'semi;colon', '<script>'])('rejects event_id %j', async (eventId) => {
     const res = await post(rawEvent({ event_id: eventId }));
     expect(res.status).toBe(400);
-    expect(res.body.error.details.issues[0].path).toBe('event_id');
+    expect(firstIssue(res).path).toBe('event_id');
   });
 
   it.each(['https://chatgpt.com', 'chatgpt.com/c/123', 'localhost', 'chat gpt.com', '-bad.com', 'a..com'])(
@@ -294,7 +320,7 @@ describe('POST /events: field validation', () => {
     async (appDomain) => {
       const res = await post(rawEvent({ app_domain: appDomain }));
       expect(res.status).toBe(400);
-      expect(res.body.error.details.issues[0].path).toBe('app_domain');
+      expect(firstIssue(res).path).toBe('app_domain');
     },
   );
 

@@ -48,18 +48,19 @@ extension: `event_id, tenant_id?, user, app_domain, timestamp, direction, conten
 
 - Values are normalized: `user`/`app_domain`/enums are trimmed and lower-cased,
   `www.` and a trailing dot are stripped from domains. Unknown fields are ignored.
-- Validation is all-or-nothing: if any event is invalid, nothing is stored and the
-  400 response lists the problems by index (`details.issues`, max 20).
-- Ingest is idempotent on `(tenant, event_id)`. Response:
-  `{ "received": 5, "accepted": 4, "duplicates": 1 }`.
+- Partial acceptance: valid events are stored; each invalid one is reported in
+  `errors` with its index, `eventId` and reasons. 400 only when no event is valid.
+- Ingest is idempotent on `(tenant, event_id)`. Response
+  (`received = accepted + duplicates + rejected`):
+  `{ "received": 5, "accepted": 3, "duplicates": 1, "rejected": 1, "errors": [{ "index": 4, "eventId": "…", "issues": [{ "path": "direction", "message": "…" }] }] }`.
 
 | Case | Status / code |
 | --- | --- |
 | Missing / malformed `X-Tenant-Id` | 400 `MISSING_TENANT` / `INVALID_TENANT` |
-| Event `tenant_id` differs from header | 400 `INVALID_EVENTS` |
+| Event `tenant_id` differs from header | that event rejected (in `errors`) |
 | Bad JSON | 400 `INVALID_JSON` |
 | Empty array | 400 `EMPTY_BATCH` |
-| Invalid field, unknown enum, bad / future (>5 min) / >365-day-old timestamp | 400 `INVALID_EVENTS` |
+| Invalid field, unknown enum, bad / future (>5 min) / >365-day-old timestamp | that event rejected; 400 `INVALID_EVENTS` if all are |
 | More than 1000 events / body over 1mb | 413 `BATCH_TOO_LARGE` / `PAYLOAD_TOO_LARGE` |
 | Not JSON content type | 415 `UNSUPPORTED_MEDIA_TYPE` |
 | Database unavailable | 503 `SERVICE_UNAVAILABLE` |
@@ -80,6 +81,9 @@ The store sits behind the `InventoryStore` interface (`server/src/store`). `DB_D
 picks the implementation through a factory map; a new database is a new
 implementation plus one factory entry. Each driver maps its own errors to HTTP
 errors in one place (`store/sqlite/errors.ts`).
+
+Design decisions and the alternatives considered are logged in
+[docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Configuration
 

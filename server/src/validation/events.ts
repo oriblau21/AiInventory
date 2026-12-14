@@ -1,4 +1,4 @@
-import { forEach, isArray, isPlainObject, isUndefined, join, map, replace, size, take, toLower, trim } from 'lodash-es';
+import { forEach, get, isArray, isEmpty, isPlainObject, isString, isUndefined, join, map, replace, size, toLower, trim, truncate } from 'lodash-es';
 import { z } from 'zod';
 import { ContentType, Direction, type DiscoveryEvent } from '../domain/events.js';
 import { appError } from '../errors/index.js';
@@ -9,8 +9,6 @@ export const MAX_BATCH_SIZE = 1000;
 export const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 /** Events older than this are rejected (beyond any retention we report on). */
 export const MAX_EVENT_AGE_MS = 365 * 24 * 60 * 60 * 1000;
-/** Cap on per-event errors echoed back, so a bad batch can't produce a huge response. */
-const MAX_REPORTED_ERRORS = 20;
 
 const HOSTNAME = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const EVENT_ID = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -34,38 +32,54 @@ export const rawEventSchema = z.object({
 });
 
 export interface EventIssue {
-  index: number;
   path: string;
   message: string;
 }
 
+/** One event that was not stored, and why. */
+export interface RejectedEvent {
+  index: number;
+  /** Echoed back when readable, so the sender can match it without the index. */
+  eventId?: string;
+  issues: EventIssue[];
+}
+
+export interface ParsedBatch {
+  /** Number of items in the request. */
+  received: number;
+  valid: DiscoveryEvent[];
+  rejected: RejectedEvent[];
+}
+
 /** Checks that depend on the request (tenant) or on "now" rather than on shape. */
-function contextIssues(
-  event: z.infer<typeof rawEventSchema>,
-  index: number,
-  tenantId: string,
-  now: number,
-): EventIssue[] {
+function contextIssues(event: z.infer<typeof rawEventSchema>, tenantId: string, now: number): EventIssue[] {
   const issues: EventIssue[] = [];
   if (!isUndefined(event.tenant_id) && event.tenant_id !== tenantId) {
-    issues.push({ index, path: 'tenant_id', message: 'does not match the X-Tenant-Id header' });
+    issues.push({ path: 'tenant_id', message: 'does not match the X-Tenant-Id header' });
   }
   const ts = Date.parse(event.timestamp);
   if (ts > now + MAX_CLOCK_SKEW_MS) {
-    issues.push({ index, path: 'timestamp', message: 'is in the future' });
+    issues.push({ path: 'timestamp', message: 'is in the future' });
   } else if (ts < now - MAX_EVENT_AGE_MS) {
-    issues.push({ index, path: 'timestamp', message: 'is older than the 365-day retention window' });
+    issues.push({ path: 'timestamp', message: 'is older than the 365-day retention window' });
   }
   return issues;
 }
 
+const readableEventId = (item: unknown): string | undefined => {
+  const id: unknown = get(item, 'event_id');
+  return isString(id) && !isEmpty(id) ? truncate(id, { length: 128 }) : undefined;
+};
+
 /**
  * Validates a POST /events body: one event object or an array of them.
- * All-or-nothing: if any event is invalid the whole batch is rejected with
- * per-event issues, so the sender can fix and resend it (resending is safe:
- * ingest is idempotent on event_id).
+ *
+ * Batch-level problems (not JSON, empty, too large) reject the request.
+ * Event-level problems reject only that event: valid events are stored and
+ * each rejected one is reported with its index and reasons, so one bad
+ * event from the extension doesn't drop the rest of the batch.
  */
-export function parseEventBatch(body: unknown, tenantId: string, now: number = Date.now()): DiscoveryEvent[] {
+export function parseEventBatch(body: unknown, tenantId: string, now: number = Date.now()): ParsedBatch {
   if (isUndefined(body)) {
     throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Send events as JSON with Content-Type: application/json');
   }
@@ -80,27 +94,30 @@ export function parseEventBatch(body: unknown, tenantId: string, now: number = D
     });
   }
 
-  const issues: EventIssue[] = [];
-  const events: DiscoveryEvent[] = [];
+  const valid: DiscoveryEvent[] = [];
+  const rejected: RejectedEvent[] = [];
+  const reject = (index: number, item: unknown, issues: EventIssue[]): void => {
+    const eventId = readableEventId(item);
+    rejected.push({ index, ...(isUndefined(eventId) ? {} : { eventId }), issues });
+  };
+
   forEach(items, (item, index) => {
     const parsed = rawEventSchema.safeParse(item);
     if (!parsed.success) {
-      issues.push(
-        ...map(parsed.error.issues, (issue) => ({
-          index,
-          path: join(issue.path, '.') || '(event)',
-          message: issue.message,
-        })),
+      reject(
+        index,
+        item,
+        map(parsed.error.issues, (issue) => ({ path: join(issue.path, '.') || '(event)', message: issue.message })),
       );
       return;
     }
-    const extra = contextIssues(parsed.data, index, tenantId, now);
+    const extra = contextIssues(parsed.data, tenantId, now);
     if (size(extra) > 0) {
-      issues.push(...extra);
+      reject(index, item, extra);
       return;
     }
     const e = parsed.data;
-    events.push({
+    valid.push({
       eventId: e.event_id,
       tenantId,
       user: e.user,
@@ -111,10 +128,5 @@ export function parseEventBatch(body: unknown, tenantId: string, now: number = D
     });
   });
 
-  if (size(issues) > 0) {
-    throw appError(400, 'INVALID_EVENTS', `${size(issues)} problem(s) found in the batch; nothing was stored`, {
-      details: { issues: take(issues, MAX_REPORTED_ERRORS), totalIssues: size(issues) },
-    });
-  }
-  return events;
+  return { received: size(items), valid, rejected };
 }
