@@ -1,14 +1,14 @@
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { includes, isUndefined, map, size, values } from 'lodash-es';
+import { includes, isUndefined, map, size, some, values } from 'lodash-es';
 import { Verdict, type AppStats, type AppUserStats, type DailyCount } from '../../domain/apps.js';
 import { ContentType, Direction, type DiscoveryEvent, type IngestResult } from '../../domain/events.js';
 import type { Logger } from '../../logger/index.js';
 import { withStoreErrors } from '../errors.js';
 import { DbDriver, type InventoryStore } from '../types.js';
 import { mapSqliteError } from './errors.js';
-import { SCHEMA_SQL } from './schema.js';
+import { ADDED_COLUMNS, SCHEMA_SQL } from './schema.js';
 
 export interface SqliteStoreOptions {
   /** File path, or ":memory:" (tests). */
@@ -29,6 +29,8 @@ interface AppStatsRow {
   last_seen: number;
   verdict: string;
   verdict_updated_at: number | null;
+  violation_count: number;
+  violation_last_seen: number | null;
 }
 
 const VERDICTS: string[] = values(Verdict);
@@ -43,7 +45,16 @@ function openDatabase(url: string): Database.Database {
   db.pragma('synchronous = NORMAL');
   db.pragma('busy_timeout = 5000');
   db.exec(SCHEMA_SQL);
+  addMissingColumns(db);
   return db;
+}
+
+/** Brings a database created by an older version up to the current columns. */
+function addMissingColumns(db: Database.Database): void {
+  for (const { table, column, sql } of ADDED_COLUMNS) {
+    const existing = db.prepare<[], { name: string }>(`SELECT name FROM pragma_table_info('${table}')`).all();
+    if (!some(existing, { name: column })) db.exec(sql);
+  }
 }
 
 export function createSqliteStore({ url, log }: SqliteStoreOptions): InventoryStore {
@@ -74,7 +85,15 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
        file_count  = file_count + excluded.file_count,
        user_count  = user_count + excluded.user_count,
        first_seen  = MIN(first_seen, excluded.first_seen),
-       last_seen   = MAX(last_seen, excluded.last_seen)`,
+       last_seen   = MAX(last_seen, excluded.last_seen),
+       -- A blocked app used after the block: a policy violation. Column
+       -- references here read the row as it was before this update.
+       violation_count = violation_count +
+         CASE WHEN verdict = 'blocked' AND excluded.last_seen > verdict_updated_at THEN 1 ELSE 0 END,
+       violation_last_seen =
+         CASE WHEN verdict = 'blocked' AND excluded.last_seen > verdict_updated_at
+              THEN MAX(COALESCE(violation_last_seen, 0), excluded.last_seen)
+              ELSE violation_last_seen END`,
   );
   const upsertDaily = db.prepare<[string, string, string]>(
     `INSERT INTO app_daily (tenant_id, app_domain, day, event_count) VALUES (?, ?, ?, 1)
@@ -82,7 +101,7 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
   );
 
   const APP_COLUMNS = `tenant_id, app_domain, event_count, input_count, file_count, user_count,
-    first_seen, last_seen, verdict, verdict_updated_at`;
+    first_seen, last_seen, verdict, verdict_updated_at, violation_count, violation_last_seen`;
   const selectTenants = db.prepare<[], { tenant_id: string }>(
     'SELECT DISTINCT tenant_id FROM app_stats ORDER BY tenant_id',
   );
@@ -97,10 +116,14 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
   const selectDaily = db.prepare<[string, string, string], { day: string; event_count: number }>(
     `SELECT day, event_count FROM app_daily WHERE tenant_id = ? AND app_domain = ? AND day >= ? ORDER BY day`,
   );
-  // verdict_updated_at only moves when the verdict actually changes.
+  // verdict_updated_at only moves when the verdict actually changes, and a
+  // change starts violations from zero (they count use after the latest block).
   const updateVerdict = db.prepare<[{ verdict: string; at: number; tenantId: string; appDomain: string }]>(
-    `UPDATE app_stats
-     SET verdict_updated_at = CASE WHEN verdict = @verdict THEN verdict_updated_at ELSE @at END, verdict = @verdict
+    `UPDATE app_stats SET
+       violation_count     = CASE WHEN verdict = @verdict THEN violation_count ELSE 0 END,
+       violation_last_seen = CASE WHEN verdict = @verdict THEN violation_last_seen ELSE NULL END,
+       verdict_updated_at  = CASE WHEN verdict = @verdict THEN verdict_updated_at ELSE @at END,
+       verdict = @verdict
      WHERE tenant_id = @tenantId AND app_domain = @appDomain`,
   );
 
@@ -122,6 +145,8 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
       lastSeen: row.last_seen,
       verdict,
       verdictUpdatedAt: row.verdict_updated_at,
+      violationCount: row.violation_count,
+      violationLastSeen: row.violation_last_seen,
     };
   };
 

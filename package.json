@@ -17,7 +17,8 @@
     "seed": "pnpm --filter ./server seed",
     "lint": "pnpm -r lint",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "demo:violation": "pnpm --filter ./server demo:violation"
   },
   "devDependencies": {
     "prettier": "^3.10.3"

@@ -8,7 +8,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { chunk, get, groupBy, isArray, isString, keys, size, sumBy, toNumber } from 'lodash-es';
+import { chunk, get, groupBy, isArray, isString, keys, size, sumBy, toNumber, without } from 'lodash-es';
 import { loadConfig } from '../src/config/index.js';
 import { createLoggerFromConfig } from '../src/logger/index.js';
 import type { IngestResponse } from '../src/controllers/eventsController.js';
@@ -18,6 +18,8 @@ const config = loadConfig();
 const log = createLoggerFromConfig(config).child({ component: 'seed' });
 
 const { values } = parseArgs({
+  // pnpm passes a literal "--" through (`pnpm seed -- --file x`); drop it.
+  args: without(process.argv.slice(2), '--'),
   options: {
     file: { type: 'string', default: 'data/events.json' },
     url: { type: 'string', default: `http://localhost:${config.PORT}` },

@@ -81,6 +81,14 @@ export function AppDetailPanel({ tenant, domain, onClose }: AppDetailPanelProps)
                   </span>
                   <VerdictActions tenant={tenant} domain={domain} current={app.data.verdict} />
                 </div>
+                {app.data.violation && (
+                  <div className="notice-violation" role="status">
+                    <strong>Used after block.</strong> {formatCount(app.data.violation.events)}{' '}
+                    {app.data.violation.events === 1 ? 'event' : 'events'} since it was blocked on{' '}
+                    {formatDateTime(app.data.violation.blockedAt)}; last at{' '}
+                    {formatDateTime(app.data.violation.lastSeen)}.
+                  </div>
+                )}
               </section>
 
               <section className="panel-section">

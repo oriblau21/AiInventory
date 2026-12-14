@@ -17,6 +17,9 @@ export interface AppStats {
   lastSeen: number;
   verdict: Verdict;
   verdictUpdatedAt: number | null;
+  /** Events timestamped after the app was blocked (0 unless blocked). */
+  violationCount: number;
+  violationLastSeen: number | null;
 }
 
 export interface AppUserStats {

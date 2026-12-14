@@ -13,7 +13,8 @@
     "seed:generate": "node -e \"require('fs').mkdirSync('data',{recursive:true})\" && cd data && tsx ../scripts/generate-seed.ts",
     "seed": "tsx scripts/seed.ts",
     "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "demo:violation": "tsx scripts/demo-violation.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

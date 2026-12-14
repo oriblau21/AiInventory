@@ -110,6 +110,7 @@ describe('GET /apps', () => {
       'users',
       'verdict',
       'verdictUpdatedAt',
+      'violation',
     ]);
   });
 

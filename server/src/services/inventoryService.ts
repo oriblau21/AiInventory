@@ -4,6 +4,7 @@ import {
   find,
   includes,
   isEmpty,
+  isNull,
   isUndefined,
   map,
   orderBy,
@@ -12,7 +13,7 @@ import {
   size,
   slice,
 } from 'lodash-es';
-import type { AppStats, Verdict } from '../domain/apps.js';
+import { Verdict, type AppStats } from '../domain/apps.js';
 import { appError } from '../errors/index.js';
 import type { Logger } from '../logger/index.js';
 import { assessTenantRisk, type RiskAssessment } from '../risk/score.js';
@@ -35,6 +36,18 @@ export interface AppSummary {
   verdict: Verdict;
   verdictUpdatedAt: string | null;
   risk: RiskAssessment;
+  /** Set when the app is blocked but was still used after the block. */
+  violation: PolicyViolation | null;
+}
+
+/** A blocked app that people kept using after it was blocked. */
+export interface PolicyViolation {
+  /** Events timestamped after the block. */
+  events: number;
+  /** When the app was blocked. */
+  blockedAt: string;
+  /** Latest use after the block. */
+  lastSeen: string;
 }
 
 export interface AppListResponse {
@@ -55,6 +68,13 @@ export interface AppDetailResponse extends AppSummary {
 const iso = (ms: number): string => new Date(ms).toISOString();
 const utcDay = (ms: number): string => iso(ms).slice(0, 10);
 
+/** Only a blocked app with use after the block is a violation; anything else is null. */
+export function violationOf(app: AppStats): PolicyViolation | null {
+  if (app.verdict !== Verdict.Blocked || app.violationCount <= 0) return null;
+  if (isNull(app.verdictUpdatedAt) || isNull(app.violationLastSeen)) return null;
+  return { events: app.violationCount, blockedAt: iso(app.verdictUpdatedAt), lastSeen: iso(app.violationLastSeen) };
+}
+
 export function toSummary(app: AppStats, risk: RiskAssessment): AppSummary {
   return {
     domain: app.appDomain,
@@ -67,6 +87,7 @@ export function toSummary(app: AppStats, risk: RiskAssessment): AppSummary {
     verdict: app.verdict,
     verdictUpdatedAt: app.verdictUpdatedAt === null ? null : iso(app.verdictUpdatedAt),
     risk,
+    violation: violationOf(app),
   };
 }
 
@@ -123,7 +144,8 @@ export function createInventoryService(
         (app) =>
           (isEmpty(query.verdict) || includes(query.verdict, app.verdict)) &&
           (isEmpty(query.risk) || includes(query.risk, app.risk.level)) &&
-          (query.search === '' || includes(app.domain, query.search)),
+          (query.search === '' || includes(app.domain, query.search)) &&
+          (isUndefined(query.violation) || isNull(app.violation) !== query.violation),
       );
       const order = query.order ?? (query.sort === SortField.Domain ? SortOrder.Asc : SortOrder.Desc);
       const sorted = orderBy(matching, [SORT_KEYS[query.sort], 'domain'], [order, SortOrder.Asc]);

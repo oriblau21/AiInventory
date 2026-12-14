@@ -15,6 +15,7 @@ export function InventoryPage({ tenant }: { tenant: string }) {
   const [searchInput, setSearchInput] = useState('');
   const [verdict, setVerdict] = useState<Verdict[]>([]);
   const [risk, setRisk] = useState<RiskLevel[]>([]);
+  const [violationsOnly, setViolationsOnly] = useState(false);
   const [sort, setSort] = useState<SortField>('risk');
   const [order, setOrder] = useState<SortOrder>('desc');
   const [page, setPage] = useState(1);
@@ -22,7 +23,7 @@ export function InventoryPage({ tenant }: { tenant: string }) {
   const closeDetail = useCallback(() => setSelected(null), []);
   const search = useDebouncedValue(toLower(trim(searchInput)), SEARCH_DEBOUNCE_MS);
 
-  const query: AppListQuery = { verdict, risk, search, sort, order, page, pageSize: PAGE_SIZE };
+  const query: AppListQuery = { verdict, risk, search, violationsOnly, sort, order, page, pageSize: PAGE_SIZE };
   const apps = useApps(tenant, query);
 
   // Any change to what is shown starts again from page 1.
@@ -45,6 +46,7 @@ export function InventoryPage({ tenant }: { tenant: string }) {
     setSearchInput('');
     setVerdict([]);
     setRisk([]);
+    setViolationsOnly(false);
     setPage(1);
   };
 
@@ -56,7 +58,9 @@ export function InventoryPage({ tenant }: { tenant: string }) {
         risk={risk}
         onSearchChange={resetting(setSearchInput)}
         onVerdictChange={resetting(setVerdict)}
+        violationsOnly={violationsOnly}
         onRiskChange={resetting(setRisk)}
+        onViolationsOnlyChange={resetting(setViolationsOnly)}
         onClear={clearFilters}
       />
       {apps.isPending ? (
@@ -65,7 +69,7 @@ export function InventoryPage({ tenant }: { tenant: string }) {
         <ErrorNotice error={apps.error} title="Couldn't load the inventory" onRetry={() => void apps.refetch()} />
       ) : isEmpty(apps.data.items) ? (
         <div className="empty">
-          {apps.data.total === 0 && isEmpty(search) && isEmpty(verdict) && isEmpty(risk) ? (
+          {apps.data.total === 0 && isEmpty(search) && isEmpty(verdict) && isEmpty(risk) && !violationsOnly ? (
             <p>No AI apps discovered for this tenant yet.</p>
           ) : (
             <>

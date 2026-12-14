@@ -111,6 +111,20 @@ Every score explains itself: `risk.steps` lists the three rules in order
 `score` after it and a plain-language `detail`. The detail panel shows them as
 "Why this score".
 
+### Policy violations (blocked but still used)
+
+An app with verdict `blocked` that gets events timestamped **after** the block
+has `violation: { events, blockedAt, lastSeen }` (otherwise `null`). It is
+counted on ingest (one extra update per event, nothing scanned on read), so
+duplicates and late events from before the block never count. Any verdict
+change resets it. Filter with `GET /apps?violation=true` (or `false`).
+
+The seed data is all historical, so to see one: block an app in the UI, then
+
+```bash
+pnpm demo:violation -- --domain nova-ai-chat.xyz   # posts 3 fresh events (optional --tenant, --count)
+```
+
 ### `GET /tenants`
 
 `200 { tenants: ["acme-corp", ...] }`: tenants that have data, sorted, for the
@@ -139,6 +153,8 @@ apps, riskiest first:
 - **App details**: click an app to open a side panel with its counts, a
   step-by-step "Why this score", a 30-day events-per-day chart (Recharts), and the top 10
   users. Close with ×, Escape, or a click outside.
+- **Policy violations**: a blocked app used after the block gets a red "Used after
+  block · N" tag, a "Used after block" filter chip, and a notice in its panel.
 - **Verdicts**: Allow / Block / Mark unreviewed in the panel. After the server
   confirms, the panel and the table refresh (an allowed app drops to 0).
 

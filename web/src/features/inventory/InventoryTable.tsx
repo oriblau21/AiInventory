@@ -24,7 +24,22 @@ const COLUMNS: Column[] = [
     ),
   },
   { title: 'Risk', sort: 'risk', render: (app) => <RiskBadge risk={app.risk} /> },
-  { title: 'Verdict', render: (app) => <VerdictBadge verdict={app.verdict} /> },
+  {
+    title: 'Verdict',
+    render: (app) => (
+      <>
+        <VerdictBadge verdict={app.verdict} />
+        {app.violation && (
+          <span
+            className="tag tag-danger"
+            title={`${app.violation.events} events after it was blocked; last ${formatDateTime(app.violation.lastSeen)}`}
+          >
+            Used after block · {formatCount(app.violation.events)}
+          </span>
+        )}
+      </>
+    ),
+  },
   { title: 'Events', sort: 'events', numeric: true, render: (app) => formatCount(app.events) },
   { title: 'Users', sort: 'users', numeric: true, render: (app) => formatCount(app.users) },
   {

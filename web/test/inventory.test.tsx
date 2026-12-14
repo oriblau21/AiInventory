@@ -17,6 +17,7 @@ const summary = (domain: string, overrides: Partial<AppSummary> = {}): AppSummar
   lastSeen: '2026-12-10T10:00:00.000Z',
   verdict: 'unreviewed',
   verdictUpdatedAt: null,
+  violation: null,
   risk: {
     score: 80,
     level: 'high',
@@ -168,6 +169,31 @@ describe('inventory page', () => {
     await screen.findByText('acme-corp-app.com');
     expect(screen.getByRole('button', { name: /^Risk/ }).closest('th')?.getAttribute('aria-sort')).toBe('descending');
     expect(screen.getByRole('group', { name: 'Risk' })).toBeTruthy();
+  });
+
+  it('tags a blocked app used after the block, and filters to violations only', async () => {
+    const fetchMock = stubServer({
+      apps: () =>
+        json({
+          items: [
+            summary('nova-ai-chat.xyz', {
+              verdict: 'blocked',
+              violation: { events: 3, blockedAt: '2026-12-14T10:00:00.000Z', lastSeen: '2026-12-14T12:00:00.000Z' },
+            }),
+          ],
+          page: 1,
+          pageSize: 25,
+          total: 1,
+          totalPages: 1,
+        }),
+    });
+    renderApp();
+    expect(await screen.findByText('Used after block · 3')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Used after block' }));
+    await waitFor(() => expect(appsCalls(fetchMock).at(-1)?.searchParams.get('violation')).toBe('true'));
+    expect(screen.getByRole('button', { name: 'Used after block' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(appsCalls(fetchMock).at(-1)?.searchParams.has('violation')).toBe(false));
   });
 
   it('debounces search: one request after typing stops', async () => {
