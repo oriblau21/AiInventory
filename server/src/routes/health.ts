@@ -1,22 +1,10 @@
-import { round } from 'lodash-es';
 import { Router } from 'express';
+import { createHealthController } from '../controllers/healthController.js';
+import type { InventoryStore } from '../store/index.js';
 
-export interface HealthResponse {
-  status: 'ok';
-  uptimeSeconds: number;
-  timestamp: string;
-}
-
-/** Liveness probe. M1 adds a store ping so it reports DB outages (503). */
-export function healthRouter(): Router {
+export function healthRouter(store: InventoryStore): Router {
+  const controller = createHealthController(store);
   const router = Router();
-  router.get('/health', (_req, res) => {
-    const body: HealthResponse = {
-      status: 'ok',
-      uptimeSeconds: round(process.uptime()),
-      timestamp: new Date().toISOString(),
-    };
-    res.json(body);
-  });
+  router.get('/health', controller.check);
   return router;
 }

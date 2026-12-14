@@ -1,4 +1,4 @@
-import { get, isString, some, startsWith } from 'lodash-es';
+import { get, includes, isError, isString, some, startsWith } from 'lodash-es';
 import { appError } from '../../errors/index.js';
 import type { DriverErrorMapper } from '../errors.js';
 
@@ -28,6 +28,11 @@ const UNAVAILABLE_PREFIXES = [
  */
 export const mapSqliteError: DriverErrorMapper = (error) => {
   const code = sqliteCode(error);
+
+  // better-sqlite3 throws a plain TypeError once the connection is closed.
+  if (isError(error) && includes(error.message, 'database connection is not open')) {
+    return appError(503, 'SERVICE_UNAVAILABLE', 'The database is not available', { cause: error });
+  }
 
   if (code === 'SQLITE_CONSTRAINT_UNIQUE' || code === 'SQLITE_CONSTRAINT_PRIMARYKEY') {
     return appError(409, 'CONFLICT', 'The resource already exists', { cause: error });
