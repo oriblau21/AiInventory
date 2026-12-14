@@ -1,42 +1,49 @@
-import { get, isError, isObjectLike, isString, isUndefined, join, map, toString } from 'lodash-es';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import createError from 'http-errors';
+import { get, isError, isString, isUndefined, join, map, toString } from 'lodash-es';
 import { z } from 'zod';
-import { AppError, isAppError, type ErrorBody } from '../errors/index.js';
+import { appError, codeForStatus, isHttpError, type ErrorBody, type HttpError } from '../errors/index.js';
 
-/** Errors thrown by express.json() / body-parser carry a `type` field. */
-interface BodyParserError {
-  type: string;
-  status?: number;
+/**
+ * express.json() already throws http-errors with a `type`; we only give the
+ * common ones a clearer code than the bare status would.
+ */
+const BODY_PARSER_CODES: Record<string, string> = {
+  'entity.parse.failed': 'INVALID_JSON',
+  'entity.too.large': 'PAYLOAD_TOO_LARGE',
+  'encoding.unsupported': 'UNSUPPORTED_MEDIA_TYPE',
+  'charset.unsupported': 'UNSUPPORTED_MEDIA_TYPE',
+};
+
+interface NormalizedError {
+  httpError: HttpError;
+  /** True when this was not an HttpError we (or a library) raised on purpose: a bug. */
+  unexpected: boolean;
 }
-const isBodyParserError = (value: unknown): value is BodyParserError =>
-  isObjectLike(value) && isString(get(value, 'type'));
 
-/** Turns any thrown value into an AppError. Unknown errors become a generic 500. */
-export function toAppError(error: unknown): AppError {
-  if (isAppError(error)) return error;
+export function normalizeError(error: unknown): NormalizedError {
+  if (isHttpError(error)) return { httpError: error, unexpected: false };
 
   if (error instanceof z.ZodError) {
-    return new AppError('VALIDATION_ERROR', 'Request validation failed', {
-      details: map(error.issues, (issue) => ({ path: join(issue.path, '.'), message: issue.message })),
-      cause: error,
-    });
+    return {
+      httpError: appError(400, 'VALIDATION_ERROR', 'Request validation failed', {
+        details: map(error.issues, (issue) => ({ path: join(issue.path, '.'), message: issue.message })),
+        cause: error,
+      }),
+      unexpected: false,
+    };
   }
 
-  if (isBodyParserError(error)) {
-    switch (error.type) {
-      case 'entity.parse.failed':
-        return new AppError('INVALID_JSON', 'Request body is not valid JSON', { cause: error });
-      case 'entity.too.large':
-        return new AppError('PAYLOAD_TOO_LARGE', 'Request body is too large', { cause: error });
-      case 'encoding.unsupported':
-      case 'charset.unsupported':
-        return new AppError('UNSUPPORTED_MEDIA_TYPE', 'Unsupported body encoding', { cause: error });
-    }
-  }
-
-  // A bug. Never leak internals (stack, SQL, paths) to the client.
-  return new AppError('INTERNAL_ERROR', 'Something went wrong', { cause: error, isOperational: false });
+  // Anything else is a bug. expose:false keeps its message out of the response.
+  return { httpError: createError(500, { cause: error, expose: false }), unexpected: true };
 }
+
+const responseCode = (error: HttpError): string => {
+  const code: unknown = get(error, 'code');
+  if (isString(code)) return code;
+  const parserCode = isString(error.type) ? BODY_PARSER_CODES[error.type] : undefined;
+  return parserCode ?? (error.status >= 500 ? 'INTERNAL_ERROR' : codeForStatus(error.status));
+};
 
 /** One-line summary of an underlying error, for logs without a full stack. */
 function describeCause(cause: unknown): string | undefined {
@@ -46,25 +53,22 @@ function describeCause(cause: unknown): string | undefined {
 
 /** 404 for any route nobody handled. Mounted after all routers. */
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
-  next(new AppError('ROUTE_NOT_FOUND', `Route ${req.method} ${req.path} does not exist`));
+  next(appError(404, 'ROUTE_NOT_FOUND', `Route ${req.method} ${req.path} does not exist`));
 };
 
-/** Single place that maps errors to HTTP responses and logs them. */
+/** The final middleware: normalize, log, respond. */
 export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
-  const appError = toAppError(error);
+  const { httpError, unexpected } = normalizeError(error);
+  const code = responseCode(httpError);
   const log = res.locals.log;
 
-  if (!appError.isOperational) {
-    // A bug: full stack of the original error, flagged for error tracking.
-    log.error(
-      { err: appError.cause ?? appError, code: appError.code, unexpected: true },
-      'unexpected error while serving request',
-    );
-  } else if (appError.status >= 500) {
-    // Anticipated but still an outage (e.g. DB unavailable): error level, no bug flag.
-    log.error({ code: appError.code, reason: appError.message, cause: describeCause(appError.cause) }, 'request failed');
+  if (unexpected) {
+    log.error({ err: error, code, unexpected: true }, 'unexpected error while serving request');
+  } else if (httpError.status >= 500) {
+    // Anticipated but still an outage (e.g. DB unavailable).
+    log.error({ code, reason: httpError.message, cause: describeCause(httpError.cause) }, 'request failed');
   } else {
-    log.warn({ code: appError.code, reason: appError.message }, 'request rejected');
+    log.warn({ code, reason: httpError.message }, 'request rejected');
   }
 
   if (res.headersSent) {
@@ -73,13 +77,15 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, nex
     return;
   }
 
+  const details: unknown = get(httpError, 'details');
   const body: ErrorBody = {
     error: {
-      code: appError.code,
-      message: appError.message,
+      code,
+      // Only exposed messages reach the client; others get the status phrase.
+      message: httpError.expose ? httpError.message : createError(httpError.status).message,
       requestId: res.locals.requestId,
-      ...(isUndefined(appError.details) ? {} : { details: appError.details }),
+      ...(isUndefined(details) ? {} : { details }),
     },
   };
-  res.status(appError.status).json(body);
+  res.status(httpError.status).set(httpError.headers ?? {}).json(body);
 };

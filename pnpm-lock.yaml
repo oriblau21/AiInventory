@@ -19,6 +19,9 @@ importers:
       express:
         specifier: ^5.3.0
         version: 5.3.0
+      http-errors:
+        specifier: ^2.0.1
+        version: 2.0.1
       lodash-es:
         specifier: ^4.18.1
         version: 4.18.1
@@ -41,6 +44,9 @@ importers:
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6
+      '@types/http-errors':
+        specifier: ^2.0.5
+        version: 2.0.5
       '@types/lodash-es':
         specifier: ^4.17.12
         version: 4.17.12

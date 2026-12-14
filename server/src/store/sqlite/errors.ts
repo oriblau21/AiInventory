@@ -1,5 +1,5 @@
 import { get, isString, some, startsWith } from 'lodash-es';
-import { AppError } from '../../errors/index.js';
+import { appError } from '../../errors/index.js';
 import type { DriverErrorMapper } from '../errors.js';
 
 /** SQLite result codes (better-sqlite3 exposes them as `error.code`). */
@@ -21,21 +21,22 @@ const UNAVAILABLE_PREFIXES = [
 ];
 
 /**
- * SQLite → AppError. Unique/PK violations are a client-visible conflict;
+ * SQLite → HttpError. Unique/PK violations are a client-visible conflict;
  * lock/IO/disk problems are a 503 the caller may retry; any other
- * constraint means our validation let bad data through, i.e. a bug.
+ * constraint means our validation let bad data through, i.e. a bug, so it
+ * is left unmapped and surfaces as an unexpected 500.
  */
 export const mapSqliteError: DriverErrorMapper = (error) => {
   const code = sqliteCode(error);
 
   if (code === 'SQLITE_CONSTRAINT_UNIQUE' || code === 'SQLITE_CONSTRAINT_PRIMARYKEY') {
-    return new AppError('CONFLICT', 'The resource already exists', { cause: error });
+    return appError(409, 'CONFLICT', 'The resource already exists', { cause: error });
   }
   if (code && some(UNAVAILABLE_PREFIXES, (prefix) => startsWith(code, prefix))) {
-    return new AppError('SERVICE_UNAVAILABLE', 'The database is temporarily unavailable', {
+    return appError(503, 'SERVICE_UNAVAILABLE', 'The database is temporarily unavailable', {
       cause: error,
       details: { retryable: startsWith(code, 'SQLITE_BUSY') || startsWith(code, 'SQLITE_LOCKED') },
     });
   }
-  return new AppError('INTERNAL_ERROR', 'Something went wrong', { cause: error, isOperational: false });
+  return undefined;
 };

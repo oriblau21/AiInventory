@@ -48,15 +48,15 @@ start on invalid config and lists every problem.
   `LOG_SINKS` values (a `LogSinkType` enum) map to pino transports in
   `sinkFactory.ts`, so adding a monitoring tool is an enum value plus its
   transport. `pino-http` assigns request ids and logs each request's outcome.
-- **Errors** (`server/src/errors`, `server/src/middleware/errorHandler.ts`): routes
-  throw a typed `AppError(code)`; one handler maps codes to HTTP statuses and
-  returns `{ error: { code, message, requestId, details? } }`. Unknown errors are
-  logged in full and returned as a generic 500. `AppError.isOperational`
-  separates anticipated failures (logged without a stack, 4xx as warn) from
-  bugs (logged as error with stack and `unexpected: true`).
+- **Errors** ([http-errors](https://github.com/jshttp/http-errors), `server/src/errors`,
+  `server/src/middleware/errorHandler.ts`): anticipated failures are HttpErrors
+  created with `appError(status, code, message)`. One final middleware
+  normalizes, logs and responds with `{ error: { code, message, requestId, details? } }`.
+  Anything thrown that is not an HttpError is a bug: logged with its stack and
+  `unexpected: true`, answered with a generic 500.
 - **DB errors**: each store driver has one mapper that turns native errors into
-  `AppError` (`server/src/store/sqlite/errors.ts`: unique/PK → 409, busy/locked/IO
-  → 503, anything else → unexpected 500). Store methods run through
+  HttpErrors (`server/src/store/sqlite/errors.ts`: unique/PK → 409, busy/locked/IO
+  → 503, anything else stays unexpected → 500). Store methods run through
   `withStoreErrors`, so routes never see driver errors.
 - **Request context**: every request gets an `X-Request-Id` (reused if the
   caller sent a safe one) and a child logger; entry and outcome (status,
