@@ -9,6 +9,7 @@ export const ERROR_STATUS = {
   MISSING_TENANT: 400,
   NOT_FOUND: 404,
   ROUTE_NOT_FOUND: 404,
+  CONFLICT: 409,
   PAYLOAD_TOO_LARGE: 413,
   UNSUPPORTED_MEDIA_TYPE: 415,
   UNPROCESSABLE: 422,
@@ -21,20 +22,32 @@ export type ErrorCode = keyof typeof ERROR_STATUS;
 export interface AppErrorOptions {
   details?: unknown;
   cause?: unknown;
+  /** Defaults to true. See AppError.isOperational. */
+  isOperational?: boolean;
 }
 
-/** An expected, typed failure. Anything else reaching the error handler is a 500. */
+/**
+ * A typed failure carrying its HTTP status.
+ *
+ * `isOperational` separates failures we anticipate (bad input, not found,
+ * conflict, DB temporarily unavailable) from bugs (anything we did not
+ * expect). Operational errors are part of normal life and log without a
+ * stack; unexpected ones log as errors with the full stack and are the ones
+ * worth paging on / sending to an error tracker.
+ */
 export class AppError extends Error {
   override readonly name = 'AppError';
   readonly code: ErrorCode;
   readonly status: number;
   readonly details: unknown;
+  readonly isOperational: boolean;
 
   constructor(code: ErrorCode, message: string, options: AppErrorOptions = {}) {
     super(message, options.cause === undefined ? undefined : { cause: options.cause });
     this.code = code;
     this.status = ERROR_STATUS[code];
     this.details = options.details;
+    this.isOperational = options.isOperational ?? true;
   }
 }
 

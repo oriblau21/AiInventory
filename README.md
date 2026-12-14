@@ -51,7 +51,13 @@ start on invalid config and lists every problem.
 - **Errors** (`server/src/errors`, `server/src/middleware/errorHandler.ts`): routes
   throw a typed `AppError(code)`; one handler maps codes to HTTP statuses and
   returns `{ error: { code, message, requestId, details? } }`. Unknown errors are
-  logged in full and returned as a generic 500.
+  logged in full and returned as a generic 500. `AppError.isOperational`
+  separates anticipated failures (logged without a stack, 4xx as warn) from
+  bugs (logged as error with stack and `unexpected: true`).
+- **DB errors**: each store driver has one mapper that turns native errors into
+  `AppError` (`server/src/store/sqlite/errors.ts`: unique/PK → 409, busy/locked/IO
+  → 503, anything else → unexpected 500). Store methods run through
+  `withStoreErrors`, so routes never see driver errors.
 - **Request context**: every request gets an `X-Request-Id` (reused if the
   caller sent a safe one) and a child logger; entry and outcome (status,
   duration) are logged.

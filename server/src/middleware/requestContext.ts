@@ -35,6 +35,12 @@ export function requestContext(log: Logger): RequestHandler[] {
     customLogLevel: (_req, res, err) =>
       err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
     customSuccessMessage: (req, res) => `${req.method} ${req.url} ${res.statusCode}`,
+    // The error itself is logged once by the error handler; keep pino-http
+    // from attaching a synthetic "failed with status code" error and stack.
+    customErrorObject: (_req, _res, _err, value: Record<string, unknown>) => {
+      const { err: _omit, ...rest } = value;
+      return rest;
+    },
     customErrorMessage: (req, res) => `${req.method} ${req.url} ${res.statusCode}`,
     // Keep the completion line short: method/url/status are in the message.
     serializers: {

@@ -33,8 +33,14 @@ export function toAppError(error: unknown): AppError {
     }
   }
 
-  // Never leak internals (stack, SQL, paths) to the client.
-  return new AppError('INTERNAL_ERROR', 'Something went wrong', { cause: error });
+  // A bug. Never leak internals (stack, SQL, paths) to the client.
+  return new AppError('INTERNAL_ERROR', 'Something went wrong', { cause: error, isOperational: false });
+}
+
+/** One-line summary of an underlying error, for logs without a full stack. */
+function describeCause(cause: unknown): string | undefined {
+  if (cause === undefined) return undefined;
+  return cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
 }
 
 /** 404 for any route nobody handled. Mounted after all routers. */
@@ -47,8 +53,15 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, nex
   const appError = toAppError(error);
   const log = res.locals.log;
 
-  if (appError.status >= 500) {
-    log.error({ err: appError.cause ?? appError, code: appError.code }, 'unhandled error while serving request');
+  if (!appError.isOperational) {
+    // A bug: full stack of the original error, flagged for error tracking.
+    log.error(
+      { err: appError.cause ?? appError, code: appError.code, unexpected: true },
+      'unexpected error while serving request',
+    );
+  } else if (appError.status >= 500) {
+    // Anticipated but still an outage (e.g. DB unavailable): error level, no bug flag.
+    log.error({ code: appError.code, reason: appError.message, cause: describeCause(appError.cause) }, 'request failed');
   } else {
     log.warn({ code: appError.code, reason: appError.message }, 'request rejected');
   }
