@@ -65,6 +65,50 @@ extension: `event_id, tenant_id?, user, app_domain, timestamp, direction, conten
 | Not JSON content type | 415 `UNSUPPORTED_MEDIA_TYPE` |
 | Database unavailable | 503 `SERVICE_UNAVAILABLE` |
 
+### `GET /apps`
+
+Inventory for the tenant: one row per app with aggregates, catalog info
+(name, vendor, category, vendor tier), verdict and risk (`score` 0-100, `level`,
+and `factors` explaining every point).
+
+| Param | Values | Default |
+| --- | --- | --- |
+| `verdict` | `unreviewed`, `allowed`, `blocked` (comma separated or repeated) | all |
+| `risk` | `low`, `medium`, `high` (comma separated or repeated) | all |
+| `search` | substring of domain, product name or vendor (case-insensitive) | none |
+| `sort` | `risk`, `events`, `users`, `lastSeen`, `firstSeen`, `domain` | `risk` |
+| `order` | `asc`, `desc` | `desc` (`asc` for `domain`) |
+| `page`, `pageSize` | page ≥ 1, pageSize 1..100 | 1, 25 |
+
+Response: `{ items, page, pageSize, total, totalPages }`. Invalid values → 400 `INVALID_QUERY`.
+
+### `GET /apps/:domain`
+
+The app's summary plus `topUsers` (top 10 by events) and `daily` (exactly 30
+UTC days ending today, zero-filled). 404 if the tenant never used it, 400
+`INVALID_DOMAIN` for a malformed domain.
+
+### `PATCH /apps/:domain`
+
+Body `{ "verdict": "allowed" | "blocked" | "unreviewed" }` (case-insensitive).
+Returns the updated summary. Missing/blank verdict → 400, unknown value → 422
+`INVALID_VERDICT`, unknown app → 404.
+
+### Risk score
+
+Weights and thresholds live in `server/src/risk/config.ts`:
+
+| Signal | Max points | Meaning |
+| --- | --- | --- |
+| Vendor trust | 35 | Catalog tier: enterprise / established / unknown |
+| Domain heuristics | 20 | Risky TLD, bait words (`free`, `unlimited`, `cheap`…), many hyphens, digits |
+| File uploads | 15 | Share of events uploading files (saturates at 30%) |
+| Data input | 10 | Input share above 50% |
+| Reach | 10 | Share of the tenant's people using it (saturates at 50%) |
+| Recency | 10 | Seen in the last 7 days (full) or 30 days (half) |
+
+Levels: low < 35, medium < 55, high ≥ 55.
+
 ### `GET /health`
 
 `200 { status: "ok", db: "sqlite", ... }`, or 503 when the database can't be reached.
