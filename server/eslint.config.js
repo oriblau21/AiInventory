@@ -1,5 +1,6 @@
 // @ts-check
 import js from '@eslint/js';
+import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -38,4 +39,6 @@ export default tseslint.config(
     files: ['eslint.config.js', 'vitest.config.ts'],
     extends: [tseslint.configs.disableTypeChecked],
   },
+  // Formatting belongs to Prettier; turn off ESLint rules that would fight it.
+  prettier,
 );

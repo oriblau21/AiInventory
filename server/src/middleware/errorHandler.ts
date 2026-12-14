@@ -87,5 +87,8 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, nex
       ...(isUndefined(details) ? {} : { details }),
     },
   };
-  res.status(httpError.status).set(httpError.headers ?? {}).json(body);
+  res
+    .status(httpError.status)
+    .set(httpError.headers ?? {})
+    .json(body);
 };

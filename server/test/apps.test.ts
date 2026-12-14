@@ -87,9 +87,18 @@ describe('GET /apps', () => {
   it('returns exactly the agreed row fields', async () => {
     await seedBasic();
     const res = await get('/apps?search=nova');
-    expect(Object.keys(res.body.items[0]).sort()).toEqual(
-      ['domain', 'events', 'fileEvents', 'firstSeen', 'inputEvents', 'lastSeen', 'risk', 'users', 'verdict', 'verdictUpdatedAt'],
-    );
+    expect(Object.keys(res.body.items[0]).sort()).toEqual([
+      'domain',
+      'events',
+      'fileEvents',
+      'firstSeen',
+      'inputEvents',
+      'lastSeen',
+      'risk',
+      'users',
+      'verdict',
+      'verdictUpdatedAt',
+    ]);
   });
 
   it('keeps tenants isolated', async () => {
@@ -159,7 +168,9 @@ describe('GET /apps', () => {
       for (const level of ['low', 'medium', 'high']) {
         const res = await get(`/apps?risk=${level}`);
         for (const app of res.body.items) expect(app.risk.level).toBe(level);
-        expect(res.body.total).toBe(all.body.items.filter((a: { risk: { level: string } }) => a.risk.level === level).length);
+        expect(res.body.total).toBe(
+          all.body.items.filter((a: { risk: { level: string } }) => a.risk.level === level).length,
+        );
       }
     });
 
@@ -343,12 +354,15 @@ describe('PATCH /apps/:domain', () => {
     expect((await get('/apps/chatgpt.com', 'initech')).body.verdict).toBe('unreviewed');
   });
 
-  it.each(['maybe', 'approve', 'deny', 'ALLOW'])('rejects unknown verdict %j with 422 INVALID_VERDICT', async (verdict) => {
-    const res = await patch('/apps/chatgpt.com', { verdict });
-    expect(res.status).toBe(422);
-    expect(res.body.error.code).toBe('INVALID_VERDICT');
-    expect(res.body.error.details.allowed).toEqual(['unreviewed', 'allowed', 'blocked']);
-  });
+  it.each(['maybe', 'approve', 'deny', 'ALLOW'])(
+    'rejects unknown verdict %j with 422 INVALID_VERDICT',
+    async (verdict) => {
+      const res = await patch('/apps/chatgpt.com', { verdict });
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('INVALID_VERDICT');
+      expect(res.body.error.details.allowed).toEqual(['unreviewed', 'allowed', 'blocked']);
+    },
+  );
 
   it.each([
     ['an empty object', {}],

@@ -59,9 +59,8 @@ export function toSearchParams(query: AppListQuery): string {
   if (!isEmpty(query.verdict)) params.set('verdict', join(query.verdict, ','));
   if (!isEmpty(query.risk)) params.set('risk', join(query.risk, ','));
   if (!isEmpty(query.search)) params.set('search', query.search);
-  forEach(
-    { sort: query.sort, order: query.order, page: query.page, pageSize: query.pageSize },
-    (value, key) => params.set(key, toString(value)),
+  forEach({ sort: query.sort, order: query.order, page: query.page, pageSize: query.pageSize }, (value, key) =>
+    params.set(key, toString(value)),
   );
   return params.toString();
 }
@@ -85,7 +84,11 @@ export type AppDetail = z.infer<typeof appDetailSchema>;
 const appPath = (domain: string): string => `/apps/${encodeURIComponent(domain)}`;
 
 export const getApp = (tenant: string, domain: string, signal?: AbortSignal): Promise<AppDetail> =>
-  apiRequest(appPath(domain), { schema: appDetailSchema, headers: tenantHeader(tenant), ...(signal ? { signal } : {}) });
+  apiRequest(appPath(domain), {
+    schema: appDetailSchema,
+    headers: tenantHeader(tenant),
+    ...(signal ? { signal } : {}),
+  });
 
 export const setVerdict = (tenant: string, domain: string, verdict: Verdict): Promise<AppSummary> =>
   apiRequest(appPath(domain), {

@@ -26,8 +26,16 @@ afterEach(async () => {
   await ctx.cleanup();
 });
 
-const q = <T>(sql: string, ...params: unknown[]): T => ctx.inspect().prepare(sql).get(...params) as T;
-const all = <T>(sql: string, ...params: unknown[]): T[] => ctx.inspect().prepare(sql).all(...params) as T[];
+const q = <T>(sql: string, ...params: unknown[]): T =>
+  ctx
+    .inspect()
+    .prepare(sql)
+    .get(...params) as T;
+const all = <T>(sql: string, ...params: unknown[]): T[] =>
+  ctx
+    .inspect()
+    .prepare(sql)
+    .all(...params) as T[];
 
 describe('SQLite store: aggregate on write', () => {
   it('maintains app_stats counts, distinct users and first/last seen', async () => {

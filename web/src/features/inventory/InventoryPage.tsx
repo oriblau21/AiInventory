@@ -1,7 +1,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { isEmpty, toLower, trim } from 'lodash-es';
 import { useCallback, useState } from 'react';
-import { listApps, type AppListQuery, type RiskLevel, type SortField, type SortOrder, type Verdict } from '../../api/apps';
+import {
+  listApps,
+  type AppListQuery,
+  type RiskLevel,
+  type SortField,
+  type SortOrder,
+  type Verdict,
+} from '../../api/apps';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { log } from '../../logger';
 import { ErrorNotice } from '../../components/ErrorNotice';

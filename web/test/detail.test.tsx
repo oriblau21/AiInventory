@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { filter, map, range } from 'lodash-es';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -44,7 +45,12 @@ interface Options {
 }
 
 /** A tiny in-memory server: one app whose verdict PATCH really changes. */
-function stubServer({ domain = 'claude.ai', overrides = {}, patchStatus = 200, detailStatus = 200 }: Options = {}): Mock {
+function stubServer({
+  domain = 'claude.ai',
+  overrides = {},
+  patchStatus = 200,
+  detailStatus = 200,
+}: Options = {}): Mock {
   let verdict: Verdict = 'unreviewed';
   const fetchMock = vi.fn((input: string, init?: RequestInit) => {
     const url = new URL(input, 'http://localhost');
@@ -64,7 +70,9 @@ function stubServer({ domain = 'claude.ai', overrides = {}, patchStatus = 200, d
       return Promise.resolve(json(summary(domain, verdict, overrides)));
     }
     if (detailStatus !== 200)
-      return Promise.resolve(json({ error: { code: 'NOT_FOUND', message: 'No usage found', requestId: 'r2' } }, detailStatus));
+      return Promise.resolve(
+        json({ error: { code: 'NOT_FOUND', message: 'No usage found', requestId: 'r2' } }, detailStatus),
+      );
     return Promise.resolve(json(detail(domain, verdict, overrides)));
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -75,7 +83,8 @@ const calls = (fetchMock: Mock, method: string, path: string) =>
   filter(
     fetchMock.mock.calls,
     ([input, init]) =>
-      new URL(String(input), 'http://localhost').pathname === path && ((init as RequestInit)?.method ?? 'GET') === method,
+      new URL(String(input), 'http://localhost').pathname === path &&
+      ((init as RequestInit)?.method ?? 'GET') === method,
   );
 
 function renderApp(): void {
@@ -191,6 +200,25 @@ describe('app detail panel', () => {
     await openDetail();
     close();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('moves focus into the panel, keeps Tab inside it, and returns focus on close', async () => {
+    stubServer();
+    renderApp();
+    const opener = await screen.findByRole('button', { name: 'claude.ai' });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('Top users');
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    // Shift+Tab from the first focusable element wraps to the last one, inside the panel.
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    close.focus();
+    await userEvent.tab({ shift: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
   it('stays open when clicking inside the panel', async () => {

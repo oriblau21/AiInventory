@@ -43,6 +43,9 @@ It feeds SOLUTION.md.
 | 36 | **App details in a side panel over the inventory**, no router | The table keeps its filters, sort and page underneath; closing returns exactly where you were; no routing library for one extra view | A separate `/apps/:domain` page with React Router (shareable links, back button; then filters and tenant would move to the URL too): a follow-up |
 | 37 | **Verdict changes wait for the server, then refetch** the table and the app (no optimistic update) | The score depends on the verdict and is computed on the server, so the refetch shows the true new score and position; on failure the old verdict stays and the error is shown | Optimistic update (instant, but would show a guessed score and need a rollback) |
 | 38 | **30-day chart as one-series bars** (events per UTC day, zero days shown) | Discrete daily counts; gaps are visible as empty days; one series needs no legend; hover shows the exact count | Line / area (implies continuity between days) |
+| 39 | **Prettier for formatting** (one root config: single quotes, trailing commas, 120 columns), `eslint-config-prettier` so ESLint only checks code. Markdown is left out so the decision tables stay hand-written | Formatting is never a review topic; one tool owns it | ESLint stylistic rules (slower, more config) |
+| 40 | **`helmet` security headers** on every response (nosniff, CSP, frame options, HSTS) | Standard Express hardening; the API only returns JSON, so the defaults cost nothing | Hand-set headers; rate limiting and real auth are listed as next steps |
+| 41 | **Focus trap in the detail panel** (`focus-trap-react`) | Keyboard users stay inside the open dialog, and focus returns to the app they opened on close (WAI-ARIA dialog pattern) | Native `<dialog>.showModal()` (traps focus too, but jsdom can't test it and it changes the styling model) |
 
 ## Risk score: the give and take (#20–#23)
 

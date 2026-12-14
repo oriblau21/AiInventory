@@ -25,13 +25,11 @@ const firstIssue = (res: request.Response): { path: string; message: string } =>
   return rejected[0].issues[0];
 };
 
-const storedEvents = (): number =>
-  (ctx.inspect().prepare('SELECT COUNT(*) AS n FROM events').get() as { n: number }).n;
+const storedEvents = (): number => (ctx.inspect().prepare('SELECT COUNT(*) AS n FROM events').get() as { n: number }).n;
 
 const appRow = (domain: string, tenant = 'acme-corp') =>
   ctx.inspect().prepare('SELECT * FROM app_stats WHERE tenant_id = ? AND app_domain = ?').get(tenant, domain) as
-    | Record<string, number | string>
-    | undefined;
+    Record<string, number | string> | undefined;
 
 describe('POST /events: happy path', () => {
   it('accepts a single event object', async () => {

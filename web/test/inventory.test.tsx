@@ -125,7 +125,13 @@ describe('inventory page', () => {
   it('applies risk and verdict filters and goes back to page 1', async () => {
     const fetchMock = stubServer({
       apps: (url) =>
-        json({ items: [summary('a.com')], page: Number(url.searchParams.get('page')), pageSize: 25, total: 60, totalPages: 3 }),
+        json({
+          items: [summary('a.com')],
+          page: Number(url.searchParams.get('page')),
+          pageSize: 25,
+          total: 60,
+          totalPages: 3,
+        }),
     });
     renderApp();
     await screen.findByText('a.com');
