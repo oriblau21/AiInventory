@@ -67,15 +67,14 @@ extension: `event_id, tenant_id?, user, app_domain, timestamp, direction, conten
 
 ### `GET /apps`
 
-Inventory for the tenant: one row per app with aggregates, catalog info
-(name, vendor, category, vendor tier), verdict and risk (`score` 0-100, `level`,
-and `factors` explaining every point).
+Inventory for the tenant: one row per app with aggregates, verdict and risk
+(`score` 0-100, `level`, `inputEvents` and a plain-language `reason`).
 
 | Param | Values | Default |
 | --- | --- | --- |
 | `verdict` | `unreviewed`, `allowed`, `blocked` (comma separated or repeated) | all |
 | `risk` | `low`, `medium`, `high` (comma separated or repeated) | all |
-| `search` | substring of domain, product name or vendor (case-insensitive) | none |
+| `search` | substring of the domain (case-insensitive) | none |
 | `sort` | `risk`, `events`, `users`, `lastSeen`, `firstSeen`, `domain` | `risk` |
 | `order` | `asc`, `desc` | `desc` (`asc` for `domain`) |
 | `page`, `pageSize` | page ≥ 1, pageSize 1..100 | 1, 25 |
@@ -96,18 +95,11 @@ Returns the updated summary. Missing/blank verdict → 400, unknown value → 42
 
 ### Risk score
 
-Weights and thresholds live in `server/src/risk/config.ts`:
-
-| Signal | Max points | Meaning |
-| --- | --- | --- |
-| Vendor trust | 35 | Catalog tier: enterprise / established / unknown |
-| Domain heuristics | 20 | Risky TLD, bait words (`free`, `unlimited`, `cheap`…), many hyphens, digits |
-| File uploads | 15 | Share of events uploading files (saturates at 30%) |
-| Data input | 10 | Input share above 50% |
-| Reach | 10 | Share of the tenant's people using it (saturates at 50%) |
-| Recency | 10 | Seen in the last 7 days (full) or 30 days (half) |
-
-Levels: low < 35, medium < 55, high ≥ 55.
+Risk is **data exposure**: how many events sent data (prompts or files) to the
+app, as a percentile among the tenant's apps. 100 = the app that received the
+most data; an app that received none scores 0. Levels split the tenant's apps
+into thirds: low < 34, medium < 67, high ≥ 67 (`server/src/risk/config.ts`).
+It uses only what the extension reports, so there are no weights to tune.
 
 ### `GET /health`
 

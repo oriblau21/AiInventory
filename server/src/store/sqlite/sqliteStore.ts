@@ -89,9 +89,6 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
   const selectApp = db.prepare<[string, string], AppStatsRow>(
     `SELECT ${APP_COLUMNS} FROM app_stats WHERE tenant_id = ? AND app_domain = ?`,
   );
-  const countUsers = db.prepare<[string], { n: number }>(
-    'SELECT COUNT(DISTINCT user) AS n FROM app_users WHERE tenant_id = ?',
-  );
   const selectTopUsers = db.prepare<[string, string, number], { user: string; event_count: number; last_seen: number }>(
     `SELECT user, event_count, last_seen FROM app_users WHERE tenant_id = ? AND app_domain = ?
      ORDER BY event_count DESC, last_seen DESC, user ASC LIMIT ?`,
@@ -172,15 +169,6 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
 
     async listApps(tenantId) {
       return withStoreErrors(mapSqliteError, () => map(selectApps.all(tenantId), toAppStats));
-    },
-
-    async getApp(tenantId, appDomain) {
-      const row = withStoreErrors(mapSqliteError, () => selectApp.get(tenantId, appDomain));
-      return isUndefined(row) ? null : toAppStats(row);
-    },
-
-    async countTenantUsers(tenantId) {
-      return withStoreErrors(mapSqliteError, () => countUsers.get(tenantId)?.n ?? 0);
     },
 
     async topUsers(tenantId, appDomain, limit) {

@@ -21,10 +21,6 @@ export interface InventoryStore {
   ingestEvents(events: readonly DiscoveryEvent[]): Promise<IngestResult>;
   /** All app rollups of a tenant (one row per app; bounded by the number of apps). */
   listApps(tenantId: string): Promise<AppStats[]>;
-  /** One app's rollup, or null when the tenant never used it. */
-  getApp(tenantId: string, appDomain: string): Promise<AppStats | null>;
-  /** Distinct users of a tenant across all apps (denominator for "reach"). */
-  countTenantUsers(tenantId: string): Promise<number>;
   /** Heaviest users of an app, most events first. */
   topUsers(tenantId: string, appDomain: string, limit: number): Promise<AppUserStats[]>;
   /** Per-day counts on or after `fromDay` (YYYY-MM-DD); days without events are absent. */

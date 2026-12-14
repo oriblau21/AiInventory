@@ -1,9 +1,8 @@
-import { ceil, filter, find, includes, isEmpty, map, orderBy, range, reverse, size, slice, toLower } from 'lodash-es';
+import { ceil, filter, find, includes, isEmpty, isUndefined, map, orderBy, range, reverse, size, slice } from 'lodash-es';
 import type { AppStats, Verdict } from '../domain/apps.js';
 import { appError } from '../errors/index.js';
 import type { Logger } from '../logger/index.js';
-import { AppCategory, lookupApp, VendorTier } from '../risk/catalog.js';
-import { assessRisk, type RiskAssessment } from '../risk/score.js';
+import { assessTenantRisk, type RiskAssessment } from '../risk/score.js';
 import type { InventoryStore } from '../store/index.js';
 import { SortField, SortOrder, type ListAppsQuery } from '../validation/apps.js';
 
@@ -14,10 +13,6 @@ const DAY_MS = 86_400_000;
 /** One row of the inventory, as the API returns it. */
 export interface AppSummary {
   domain: string;
-  name: string;
-  vendor: string | null;
-  category: AppCategory;
-  vendorTier: VendorTier;
   events: number;
   users: number;
   inputEvents: number;
@@ -48,13 +43,8 @@ const iso = (ms: number): string => new Date(ms).toISOString();
 const utcDay = (ms: number): string => iso(ms).slice(0, 10);
 
 export function toSummary(app: AppStats, risk: RiskAssessment): AppSummary {
-  const entry = lookupApp(app.appDomain);
   return {
     domain: app.appDomain,
-    name: entry?.name ?? app.appDomain,
-    vendor: entry?.vendor ?? null,
-    category: entry?.category ?? AppCategory.Unknown,
-    vendorTier: entry?.tier ?? VendorTier.Unknown,
     events: app.eventCount,
     users: app.userCount,
     inputEvents: app.inputCount,
@@ -90,32 +80,37 @@ export interface InventoryService {
 }
 
 /**
- * Inventory read model. Risk depends on "now" and on tenant-wide reach, so
- * it is computed per request over the per-app rollups (one row per app, not
- * per event), then filtered, sorted and paginated in memory.
+ * Inventory read model. Risk is a percentile across the tenant's apps, so it
+ * is computed per request over the per-app rollups (one row per app, not per
+ * event), then filtered, sorted and paginated in memory.
  */
 export function createInventoryService(
   store: InventoryStore,
   log: Logger,
   clock: () => number = Date.now,
 ): InventoryService {
-  const summarize = async (tenantId: string, apps: AppStats[]): Promise<AppSummary[]> => {
-    const ctx = { tenantUsers: await store.countTenantUsers(tenantId), now: clock() };
-    return map(apps, (app) => toSummary(app, assessRisk(app, ctx)));
+  /** Risk is relative to the tenant's other apps, so it is always computed over all of them. */
+  const summarizeTenant = async (tenantId: string): Promise<AppSummary[]> => {
+    const apps = await store.listApps(tenantId);
+    const risk = assessTenantRisk(apps);
+    return map(apps, (app) => toSummary(app, risk[app.appDomain] as RiskAssessment));
+  };
+
+  const summaryOf = async (tenantId: string, domain: string): Promise<AppSummary> => {
+    const summary = find(await summarizeTenant(tenantId), { domain });
+    if (isUndefined(summary)) throw appError(404, 'NOT_FOUND', `No usage of ${domain} found for this tenant`);
+    return summary;
   };
 
   return {
     async listApps(tenantId, query) {
-      const all = await summarize(tenantId, await store.listApps(tenantId));
+      const all = await summarizeTenant(tenantId);
       const matching = filter(
         all,
         (app) =>
           (isEmpty(query.verdict) || includes(query.verdict, app.verdict)) &&
           (isEmpty(query.risk) || includes(query.risk, app.risk.level)) &&
-          (query.search === '' ||
-            includes(app.domain, query.search) ||
-            includes(toLower(app.name), query.search) ||
-            includes(toLower(app.vendor ?? ''), query.search)),
+          (query.search === '' || includes(app.domain, query.search)),
       );
       const order = query.order ?? (query.sort === SortField.Domain ? SortOrder.Asc : SortOrder.Desc);
       const sorted = orderBy(matching, [SORT_KEYS[query.sort], 'domain'], [order, SortOrder.Asc]);
@@ -132,16 +127,14 @@ export function createInventoryService(
     },
 
     async getApp(tenantId, domain) {
-      const app = await store.getApp(tenantId, domain);
-      if (app === null) throw appError(404, 'NOT_FOUND', `No usage of ${domain} found for this tenant`);
+      const summary = await summaryOf(tenantId, domain);
       const now = clock();
-      const [summary] = await summarize(tenantId, [app]);
       const [users, daily] = await Promise.all([
         store.topUsers(tenantId, domain, TOP_USERS_LIMIT),
         store.dailyCounts(tenantId, domain, utcDay(now - (CHART_DAYS - 1) * DAY_MS)),
       ]);
       return {
-        ...(summary as AppSummary),
+        ...summary,
         topUsers: map(users, (u) => ({ user: u.user, events: u.eventCount, lastSeen: iso(u.lastSeen) })),
         daily: fillDays(daily, now),
       };
@@ -151,8 +144,7 @@ export function createInventoryService(
       const updated = await store.setVerdict(tenantId, domain, verdict, clock());
       if (updated === null) throw appError(404, 'NOT_FOUND', `No usage of ${domain} found for this tenant`);
       log.info({ tenantId, domain, verdict, event: 'verdict_changed' }, 'verdict set');
-      const [summary] = await summarize(tenantId, [updated]);
-      return summary as AppSummary;
+      return summaryOf(tenantId, domain);
     },
   };
 }

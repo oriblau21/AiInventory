@@ -53,16 +53,12 @@ describe('GET /apps', () => {
     expect(res.body.error.code).toBe('MISSING_TENANT');
   });
 
-  it('returns one row per app with aggregates, catalog info and risk', async () => {
+  it('returns one row per app with aggregates and risk', async () => {
     await seedBasic();
     const res = await get('/apps');
     expect(res.body.total).toBe(4);
     const chatgpt = res.body.items.find((a: { domain: string }) => a.domain === 'chatgpt.com');
     expect(chatgpt).toMatchObject({
-      name: 'ChatGPT',
-      vendor: 'OpenAI',
-      vendorTier: 'enterprise',
-      category: 'assistant',
       events: 3,
       users: 2,
       inputEvents: 2,
@@ -71,14 +67,20 @@ describe('GET /apps', () => {
       verdictUpdatedAt: null,
     });
     expect(Date.parse(chatgpt.lastSeen)).toBeGreaterThan(Date.parse(chatgpt.firstSeen));
-    expect(chatgpt.risk).toMatchObject({ score: expect.any(Number), level: expect.any(String) });
-    expect(chatgpt.risk.factors).toHaveLength(6);
+    expect(chatgpt.risk).toEqual({
+      score: expect.any(Number),
+      level: expect.any(String),
+      inputEvents: 2,
+      reason: expect.stringContaining('2 events sent data'),
+    });
   });
 
-  it('describes unknown apps by domain, with no vendor', async () => {
+  it('returns only fields derived from the events (no invented catalog data)', async () => {
     await seedBasic();
     const res = await get('/apps?search=nova');
-    expect(res.body.items[0]).toMatchObject({ name: 'nova-ai-chat.xyz', vendor: null, vendorTier: 'unknown', category: 'unknown' });
+    expect(Object.keys(res.body.items[0]).sort()).toEqual(
+      ['domain', 'events', 'fileEvents', 'firstSeen', 'inputEvents', 'lastSeen', 'risk', 'users', 'verdict', 'verdictUpdatedAt'],
+    );
   });
 
   it('keeps tenants isolated', async () => {
@@ -94,7 +96,8 @@ describe('GET /apps', () => {
       const res = await get('/apps');
       const scores = map(res.body.items, 'risk.score');
       expect(scores).toEqual([...scores].sort((a, b) => b - a));
-      expect(res.body.items[0].domain).toBe('nova-ai-chat.xyz');
+      // input events: cursor 4, chatgpt 2, claude 2, nova 1 (ties broken by domain)
+      expect(domains(res)).toEqual(['cursor.sh', 'chatgpt.com', 'claude.ai', 'nova-ai-chat.xyz']);
     });
 
     it.each([
@@ -143,15 +146,18 @@ describe('GET /apps', () => {
     });
 
     it('filters by risk level', async () => {
-      const res = await get('/apps?risk=high');
-      for (const app of res.body.items) expect(app.risk.level).toBe('high');
-      expect(domains(res)).toContain('nova-ai-chat.xyz');
+      const all = await get('/apps');
+      for (const level of ['low', 'medium', 'high']) {
+        const res = await get(`/apps?risk=${level}`);
+        for (const app of res.body.items) expect(app.risk.level).toBe(level);
+        expect(res.body.total).toBe(all.body.items.filter((a: { risk: { level: string } }) => a.risk.level === level).length);
+      }
     });
 
-    it('searches domain, product name and vendor, case-insensitively and trimmed', async () => {
+    it('searches the domain, case-insensitively and trimmed', async () => {
       expect(domains(await get('/apps?search=CURSOR'))).toEqual(['cursor.sh']);
-      expect(domains(await get('/apps?search=%20openai%20'))).toEqual(['chatgpt.com']);
-      expect(domains(await get('/apps?search=anthropic'))).toEqual(['claude.ai']);
+      expect(domains(await get('/apps?search=%20gpt%20'))).toEqual(['chatgpt.com']);
+      expect(domains(await get('/apps?search=.ai&sort=domain'))).toEqual(['claude.ai']);
     });
 
     it('combines filters with AND', async () => {
@@ -224,7 +230,8 @@ describe('GET /apps/:domain', () => {
       { user: 'alice@acme.com', events: 2, lastSeen: expect.any(String) },
       { user: 'bob@acme.com', events: 1, lastSeen: expect.any(String) },
     ]);
-    expect(sumBy(res.body.risk.factors, 'points')).toBeCloseTo(res.body.risk.score, -0.5);
+    // risk is relative to the tenant: chatgpt (2 inputs) ties claude, above nova (1), below cursor (4)
+    expect(res.body.risk).toMatchObject({ score: 50, level: 'medium', inputEvents: 2 });
   });
 
   it('returns exactly 30 zero-filled days ending today, oldest first', async () => {
