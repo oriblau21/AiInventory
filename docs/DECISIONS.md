@@ -37,6 +37,7 @@ It feeds SOLUTION.md.
 | 30 | **Inventory view state lives in the page (React state), not the URL**; the tenant choice is kept in `localStorage`; switching tenant resets filters and page | Simple and readable for one page; no router needed yet | Sync filters / sort / page to the URL (shareable links, back button): a small follow-up once the detail view adds routing |
 | 31 | **Search debounced 300 ms; previous page kept on screen while loading** (TanStack `keepPreviousData`) | One request per pause in typing; no table flicker on sort / page | Search on Enter only; a spinner replacing the table |
 | 32 | **The UI validates every API response with zod** (same as M0's client) | A contract drift shows a clear error instead of a broken table | Trust the response types |
+| 33 | **pnpm 10 as the package manager** (pinned via `packageManager`), packages still come from the public npm registry | Native workspaces fit the two-package monorepo (`pnpm -r`, `--filter`); strict `node_modules` stops code importing deps it didn't declare; one shared content-addressed store makes installs fast and small; pnpm 10 runs dependency install scripts only when allowed (`onlyBuiltDependencies`: better-sqlite3, esbuild), a supply-chain safeguard | npm workspaces (no extra install, but flat `node_modules` hides undeclared deps, slower); Yarn Berry (PnP breaks some tools); Bun (fast, less mature for native modules like better-sqlite3). Trade-off: reviewers need pnpm installed (`npm i -g pnpm@10`) |
 
 ## Risk score: the give and take (#20–#23)
 
