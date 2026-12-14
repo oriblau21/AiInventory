@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LogSinkType } from '../logger/types.js';
 
 /**
  * Environment configuration. Every setting the server reads from the
@@ -7,21 +8,17 @@ import { z } from 'zod';
  */
 
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
-const LOG_SINKS = ['console', 'sentry', 'mixpanel'] as const;
 
 /** Store drivers the server knows how to build. Extend when adding a driver. */
 export const DB_DRIVERS = ['sqlite'] as const;
 
-const commaList = <T extends string>(values: readonly [T, ...T[]]) =>
-  z
-    .string()
-    .transform((raw) =>
-      raw
-        .split(',')
-        .map((part) => part.trim())
-        .filter((part) => part.length > 0),
-    )
-    .pipe(z.array(z.enum(values)));
+/** Splits "a, b,c" into trimmed, non-empty parts. */
+const commaSeparated = z.string().transform((raw) =>
+  raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0),
+);
 
 const optionalString = z
   .string()
@@ -36,25 +33,16 @@ export const envSchema = z.object({
   DB_URL: z.string().trim().min(1).default('./data/inventory.db'),
 
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
-  LOG_SINKS: commaList(LOG_SINKS).default(['console']),
+  LOG_SINKS: commaSeparated.pipe(z.array(z.enum(LogSinkType))).default([LogSinkType.Console]),
   LOG_FORMAT: z.enum(['json', 'pretty']).default('pretty'),
   SENTRY_DSN: optionalString,
   MIXPANEL_TOKEN: optionalString,
 
-  CORS_ORIGINS: z
-    .string()
-    .transform((raw) =>
-      raw
-        .split(',')
-        .map((origin) => origin.trim())
-        .filter((origin) => origin.length > 0),
-    )
-    .default(['http://localhost:5173']),
+  CORS_ORIGINS: commaSeparated.default(['http://localhost:5173']),
 });
 
 export type Env = z.infer<typeof envSchema>;
 export type LogLevel = (typeof LOG_LEVELS)[number];
-export type LogSinkName = (typeof LOG_SINKS)[number];
 
 export class ConfigError extends Error {
   override readonly name = 'ConfigError';

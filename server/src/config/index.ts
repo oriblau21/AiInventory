@@ -2,7 +2,7 @@ import dotenv from 'dotenv';
 import { parseEnv, type Env } from './env.js';
 
 export { parseEnv, ConfigError, DB_DRIVERS } from './env.js';
-export type { Env, LogLevel, LogSinkName } from './env.js';
+export type { Env, LogLevel } from './env.js';
 
 /**
  * Loads `.env` (without overriding variables already set in the process,

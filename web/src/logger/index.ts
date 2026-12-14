@@ -1,23 +1,13 @@
 import { env, envIssues } from '../config/env';
 import { createLogger } from './logger';
-import { consoleSink } from './sinks/console';
-import { mixpanelSink } from './sinks/mixpanel';
-import { sentrySink } from './sinks/sentry';
-import type { LogSink } from './types';
+import { createSink } from './sinkFactory';
 
 export { createLogger, serializeError } from './logger';
+export { createSink } from './sinkFactory';
+export { LogSinkType } from './types';
 export type { Logger, LogSink, LogEntry, LogContext, LogLevel } from './types';
 
-const sinks: LogSink[] = env.VITE_LOG_SINKS.map((name) => {
-  switch (name) {
-    case 'console':
-      return consoleSink();
-    case 'sentry':
-      return sentrySink(env.VITE_SENTRY_DSN);
-    case 'mixpanel':
-      return mixpanelSink(env.VITE_MIXPANEL_TOKEN);
-  }
-});
+const sinks = env.VITE_LOG_SINKS.map((type) => createSink(type, env));
 
 /** The app-wide logger. Import this, never call console directly. */
 export const log = createLogger({ level: env.VITE_LOG_LEVEL, sinks, context: { service: 'web' } });
