@@ -8,6 +8,7 @@ import { requestContext } from './middleware/requestContext.js';
 import { appsRouter } from './routes/apps.js';
 import { eventsRouter } from './routes/events.js';
 import { healthRouter } from './routes/health.js';
+import { tenantsRouter } from './routes/tenants.js';
 import type { InventoryStore } from './store/index.js';
 
 export interface AppDeps {
@@ -40,6 +41,7 @@ export function createApp({ config, log, store }: AppDeps): Express {
 
   app.use(healthRouter(store));
   app.use(eventsRouter(store));
+  app.use(tenantsRouter(store));
   app.use(appsRouter(store, log));
 
   app.use(notFoundHandler);

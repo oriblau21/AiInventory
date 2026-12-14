@@ -85,6 +85,9 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
 
   const APP_COLUMNS = `tenant_id, app_domain, event_count, input_count, file_count, user_count,
     first_seen, last_seen, verdict, verdict_updated_at`;
+  const selectTenants = db.prepare<[], { tenant_id: string }>(
+    'SELECT DISTINCT tenant_id FROM app_stats ORDER BY tenant_id',
+  );
   const selectApps = db.prepare<[string], AppStatsRow>(`SELECT ${APP_COLUMNS} FROM app_stats WHERE tenant_id = ?`);
   const selectApp = db.prepare<[string, string], AppStatsRow>(
     `SELECT ${APP_COLUMNS} FROM app_stats WHERE tenant_id = ? AND app_domain = ?`,
@@ -175,6 +178,8 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
         log.info(result, 'ingest transaction committed');
         return result;
       }),
+
+    listTenants: () => run(() => map(selectTenants.all(), 'tenant_id')),
 
     listApps: (tenantId) => run(() => map(selectApps.all(tenantId), toAppStats)),
 
