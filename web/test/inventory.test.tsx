@@ -142,12 +142,12 @@ describe('inventory page', () => {
     expect(screen.getByRole('button', { name: 'High' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('labels the risk score as data exposure', async () => {
+  it('labels the score column and filter Risk', async () => {
     stubServer();
     renderApp();
     await screen.findByText('acme-corp-app.com');
-    expect(screen.getByRole('button', { name: /^Data exposure/ }).closest('th')?.getAttribute('aria-sort')).toBe('descending');
-    expect(screen.getByRole('group', { name: 'Data exposure' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Risk/ }).closest('th')?.getAttribute('aria-sort')).toBe('descending');
+    expect(screen.getByRole('group', { name: 'Risk' })).toBeTruthy();
   });
 
   it('debounces search: one request after typing stops', async () => {

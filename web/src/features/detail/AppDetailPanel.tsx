@@ -23,7 +23,7 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-/** Side panel for one app: aggregates, data exposure, verdict, 30-day chart, top users. */
+/** Side panel for one app: aggregates, risk, verdict, 30-day chart, top users. */
 export function AppDetailPanel({ tenant, domain, onClose }: AppDetailPanelProps) {
   const app = useQuery({
     queryKey: ['app', tenant, domain],
@@ -74,7 +74,7 @@ export function AppDetailPanel({ tenant, domain, onClose }: AppDetailPanelProps)
 
             <section className="panel-section">
               <div className="exposure">
-                <span className="stat-label">Data exposure</span>
+                <span className="stat-label">Risk</span>
                 <RiskBadge risk={app.data.risk} />
                 <p className="muted">{app.data.risk.reason}</p>
               </div>

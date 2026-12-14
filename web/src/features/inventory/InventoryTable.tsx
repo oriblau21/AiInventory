@@ -23,7 +23,7 @@ const COLUMNS: Column[] = [
       </>
     ),
   },
-  { title: 'Data exposure', sort: 'risk', render: (app) => <RiskBadge risk={app.risk} /> },
+  { title: 'Risk', sort: 'risk', render: (app) => <RiskBadge risk={app.risk} /> },
   { title: 'Verdict', render: (app) => <VerdictBadge verdict={app.verdict} /> },
   { title: 'Events', sort: 'events', numeric: true, render: (app) => formatCount(app.events) },
   { title: 'Users', sort: 'users', numeric: true, render: (app) => formatCount(app.users) },

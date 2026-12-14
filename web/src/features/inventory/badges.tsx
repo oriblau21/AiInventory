@@ -2,8 +2,8 @@ import type { AppSummary, Verdict } from '../../api/apps';
 import { label } from './format';
 
 /**
- * The API's risk score, shown as "data exposure": how much of the tenant's
- * data went to the app. Hover shows the reason behind it.
+ * Risk level and score (based on data exposure: how much of the tenant's
+ * data went to the app). Hover shows the reason behind it.
  */
 export function RiskBadge({ risk }: { risk: AppSummary['risk'] }) {
   return (

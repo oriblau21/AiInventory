@@ -113,7 +113,7 @@ afterEach(() => {
 });
 
 describe('app detail panel', () => {
-  it('opens from the table and shows aggregates, data exposure, chart total and top users', async () => {
+  it('opens from the table and shows aggregates, risk, chart total and top users', async () => {
     stubServer();
     renderApp();
     const dialog = within(await openDetail());
