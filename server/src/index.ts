@@ -3,6 +3,7 @@ import type { Server } from 'node:http';
 import { createApp } from './app.js';
 import { ConfigError, loadConfig, type Env } from './config/index.js';
 import { createLoggerFromConfig } from './logger/index.js';
+import { createStore, type InventoryStore } from './store/index.js';
 
 function main(): void {
   let config: Env;
@@ -15,7 +16,17 @@ function main(): void {
   }
 
   const log = createLoggerFromConfig(config);
-  const app = createApp({ config, log });
+
+  let store: InventoryStore;
+  try {
+    store = createStore(config, log);
+  } catch (error) {
+    log.error({ err: error, dbDriver: config.DB_DRIVER }, 'could not open the store');
+    log.flush(() => process.exit(1));
+    return;
+  }
+
+  const app = createApp({ config, log, store });
 
   const server: Server = app.listen(config.PORT, () => {
     log.info({ port: config.PORT, env: config.NODE_ENV, dbDriver: config.DB_DRIVER }, 'server listening');
@@ -35,7 +46,10 @@ function main(): void {
     const timer = setTimeout(() => process.exit(exitCode), 5000);
     timer.unref();
     server.close(() => {
-      log.flush(() => process.exit(exitCode));
+      void store
+        .close()
+        .catch((error: unknown) => log.error({ err: error }, 'failed to close the store'))
+        .finally(() => log.flush(() => process.exit(exitCode)));
     });
   };
 
