@@ -108,6 +108,37 @@ describe('assessTenantRisk', () => {
   });
 });
 
+describe('allowed verdict', () => {
+  const tenant = (verdict: Verdict, domain = 'chatgpt.com') => [
+    app(domain, 90, { verdict }),
+    app('claude.ai', 40),
+    app('perplexity.ai', 3),
+  ];
+
+  it('scores an allowed app 0 (low) and says why, keeping its exposure basis', () => {
+    const risk = assessTenantRisk(tenant(Verdict.Allowed))['chatgpt.com'];
+    expect(risk).toMatchObject({ score: 0, level: RiskLevel.Low, inputEvents: 90 });
+    expect(risk?.reason).toBe('Allowed by your team. 90 events sent data to this app, #1 of 3 apps in this tenant');
+  });
+
+  it('beats the unknown-vendor floor: the team decided', () => {
+    const risk = assessTenantRisk(tenant(Verdict.Allowed, 'nova-ai-chat.xyz'))['nova-ai-chat.xyz'];
+    expect(risk).toMatchObject({ score: 0, level: RiskLevel.Low, knownVendor: false });
+    expect(risk?.reason).toMatch(/^Allowed by your team/);
+  });
+
+  it.each([Verdict.Blocked, Verdict.Unreviewed])('leaves a %s app scored by exposure', (verdict) => {
+    expect(assessTenantRisk(tenant(verdict))['chatgpt.com']).toMatchObject({ score: 100, level: RiskLevel.High });
+  });
+
+  it('does not change the other apps when one is allowed (ranking still counts it)', () => {
+    const before = assessTenantRisk(tenant(Verdict.Unreviewed));
+    const after = assessTenantRisk(tenant(Verdict.Allowed));
+    expect(after['claude.ai']).toEqual(before['claude.ai']);
+    expect(after['perplexity.ai']).toEqual(before['perplexity.ai']);
+  });
+});
+
 describe('catalog', () => {
   it('knows the well-known seed apps and not the planted ones', () => {
     expect(isKnownApp('chatgpt.com')).toBe(true);

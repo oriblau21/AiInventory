@@ -38,10 +38,12 @@ It feeds SOLUTION.md.
 | 31 | **Search debounced 300 ms; previous page kept on screen while loading** (TanStack `keepPreviousData`) | One request per pause in typing; no table flicker on sort / page | Search on Enter only; a spinner replacing the table |
 | 32 | **The UI validates every API response with zod** (same as M0's client) | A contract drift shows a clear error instead of a broken table | Trust the response types |
 | 33 | **pnpm 10 as the package manager** (pinned via `packageManager`), packages still come from the public npm registry | Native workspaces fit the two-package monorepo (`pnpm -r`, `--filter`); strict `node_modules` stops code importing deps it didn't declare; one shared content-addressed store makes installs fast and small; pnpm 10 runs dependency install scripts only when allowed (`onlyBuiltDependencies`: better-sqlite3, esbuild), a supply-chain safeguard | npm workspaces (no extra install, but flat `node_modules` hides undeclared deps, slower); Yarn Berry (PnP breaks some tools); Bun (fast, less mature for native modules like better-sqlite3). Trade-off: reviewers need pnpm installed (`npm i -g pnpm@10`) |
+| 34 | **An allowed app scores 0 (low)** (Ori, chosen as the simplest rule); beats the catalog floor; blocked and unreviewed keep their exposure score. Its `inputEvents` and reason still show how much data went there | Major tools (ChatGPT, Claude) rank high on exposure; once the team approves one, it should stop asking for attention. Uses a real signal (the team's own review), not a guess | Cap allowed apps at the top of low (keeps some ordering, more rules); no score for allowed apps (changes the API shape); verdict doesn't touch the score |
+| 35 | **UI labels the risk score "Data exposure"**; the API keeps `risk` (the assignment's name) | The number measures how much data went to an app, not how dangerous the vendor is; the label says what it is | Keep "Risk" (reads as vendor danger, so big trusted vendors looked wrong as high) |
 
 ## Risk score: the give and take (#20–#23)
 
-**What we chose.** Risk is a single data-exposure number: how many input events (prompts and file uploads sent to the app) the app received, ranked as a percentile among the same tenant's apps. On top of it, a hand-curated catalog of known AI apps sets a floor: an app that isn't in it is never below medium. No weights and no domain heuristics. Every score returns its basis (`inputEvents`), `knownVendor` and a one-line reason.
+**What we chose.** Risk is a single data-exposure number: how many input events (prompts and file uploads sent to the app) the app received, ranked as a percentile among the same tenant's apps. On top of it, a hand-curated catalog of known AI apps sets a floor (an app that isn't in it is never below medium), and an app the team allowed scores 0. The UI calls it "Data exposure". No weights and no domain heuristics. Every score returns its basis (`inputEvents`), `knownVendor` and a one-line reason.
 
 **How we got here.** The first version mixed several signals (file uploads, data input, user reach, recency, a hand-picked vendor catalog and domain-name heuristics) with tuned weights. Those signals and weights were invented, not taken from the event data or any standard, so the score could not be defended. Ori chose to use only fields the events really carry, then brought the catalog back in its simplest form: a yes/no "do we know this vendor" that can only raise the level.
 
@@ -49,6 +51,7 @@ It feeds SOLUTION.md.
 - The ranking is built from one field every event has (`direction`); the only curated input is the catalog, and it is explicit and editable.
 - No weights to tune or defend: exposure orders the apps, the catalog only sets a minimum level.
 - Unknown vendors are never hidden at the bottom of the list, even with little traffic.
+- Once the team allows a tool, it drops to 0, so the list keeps showing what still needs a decision.
 - Easy to explain in the UI: "N events sent data to this app, #rank of n apps in this tenant".
 - Relative to the tenant, so a small and a large customer both get a usable spread of low/medium/high.
 - Cheap: computed at read time from the existing per-app rollups, nothing extra stored.
@@ -59,6 +62,7 @@ It feeds SOLUTION.md.
 - Uploads and typed prompts count the same, although a file can carry much more data.
 - A percentile is relative: an app's score can move when other apps' traffic changes, with no change in its own usage, and "high" in a quiet tenant may be little data in absolute terms.
 - Reach (number of users) and recency are not part of the score.
+- An allowed app scores 0 however much data keeps going to it; the volume is still shown, but it no longer ranks.
 
 **How the gaps are covered without guessing**
 - Unknown apps are lifted by the catalog floor; new apps are also surfaced by sorting on first seen and users, and by the review state (everything starts unreviewed).

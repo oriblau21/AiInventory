@@ -295,6 +295,17 @@ describe('GET /apps/:domain', () => {
 describe('PATCH /apps/:domain', () => {
   beforeEach(seedBasic);
 
+  it('scores an app 0 (low) once allowed, and restores it when reset', async () => {
+    const before = (await get('/apps/cursor.sh')).body.risk;
+    expect(before.level).toBe('high');
+    const allowed = await patch('/apps/cursor.sh', { verdict: 'allowed' });
+    expect(allowed.body.risk).toMatchObject({ score: 0, level: 'low', inputEvents: before.inputEvents });
+    expect(allowed.body.risk.reason).toMatch(/^Allowed by your team/);
+    expect((await get('/apps?risk=low')).body.items.map((a: { domain: string }) => a.domain)).toContain('cursor.sh');
+    const reset = await patch('/apps/cursor.sh', { verdict: 'unreviewed' });
+    expect(reset.body.risk).toEqual(before);
+  });
+
   it.each(['allowed', 'blocked', 'unreviewed'])('sets the verdict to %s', async (verdict) => {
     const res = await patch('/apps/chatgpt.com', { verdict });
     expect(res.status).toBe(200);
