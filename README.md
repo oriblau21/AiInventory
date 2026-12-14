@@ -102,6 +102,9 @@ into thirds: low < 34, medium < 67, high ≥ 67 (`server/src/risk/config.ts`).
 There are no weights. A hand-curated catalog of known AI apps
 (`server/src/risk/catalog.ts`) only sets a floor: an app that isn't in it is
 raised to at least medium, and `risk.knownVendor` / `risk.reason` say so.
+An app your team has **allowed** scores 0 (low): its risk was reviewed and
+accepted. This beats the catalog floor. The UI labels this score **Data
+exposure**, which is what it measures.
 
 ### `GET /tenants`
 
@@ -124,7 +127,7 @@ apps, riskiest first:
 - **Sort** by clicking a column header (App, Risk, Events, Users, First / Last
   seen); a second click flips the order.
 - **Pagination**: 25 per page; the current rows stay visible while the next page loads.
-- **Risk badge** shows level and score; hover for the reason. Apps missing from
+- **Data exposure badge** (the API's risk score) shows level and score; hover for the reason. Apps missing from
   the catalog get an "Unknown vendor" tag.
 - Loading, empty ("no apps yet" vs "no match"), and error states, with the
   request id and a retry.

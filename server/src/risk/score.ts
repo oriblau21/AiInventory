@@ -1,5 +1,5 @@
 import { filter, fromPairs, map, max, round, size } from 'lodash-es';
-import type { AppStats } from '../domain/apps.js';
+import { Verdict, type AppStats } from '../domain/apps.js';
 import { isKnownApp } from './catalog.js';
 import { RISK_THRESHOLDS } from './config.js';
 
@@ -13,6 +13,7 @@ export interface RiskAssessment {
   /**
    * 0-100: percentile of this app's data exposure among the tenant's apps,
    * raised to the medium threshold when the vendor is not in the catalog.
+   * 0 once the team has allowed the app.
    */
   score: number;
   level: RiskLevel;
@@ -48,19 +49,26 @@ const exposureReason = (inputCount: number, rank: number, apps: number): string 
 /**
  * Scores every app of one tenant by data exposure: the number of events in
  * which a person sent data (prompts or files) to the app, ranked against the
- * tenant's other apps. No weights. The curated catalog only sets a floor: an
- * app whose vendor we don't know is never below medium.
+ * tenant's other apps. No weights. Two rules on top:
+ * - the curated catalog sets a floor: an unknown vendor is never below medium;
+ * - an app the team allowed scores 0: the risk was reviewed and accepted.
+ *   An explicit decision beats the catalog.
  */
 export function assessTenantRisk(apps: readonly AppStats[]): Record<string, RiskAssessment> {
   const inputs = map(apps, 'inputCount');
   const assessments = map(apps, (app) => {
     const exposure = exposurePercentile(app.inputCount, inputs);
     const knownVendor = isKnownApp(app.appDomain);
-    const score = knownVendor ? exposure : (max([exposure, RISK_THRESHOLDS.medium]) ?? exposure);
+    const allowed = app.verdict === Verdict.Allowed;
+    const floored = knownVendor ? exposure : (max([exposure, RISK_THRESHOLDS.medium]) ?? exposure);
+    const score = allowed ? 0 : floored;
     const rank = size(filter(inputs, (v) => v > app.inputCount)) + 1;
-    const reason = knownVendor
-      ? exposureReason(app.inputCount, rank, size(apps))
-      : `Unknown vendor (not in the catalog), so at least medium. ${exposureReason(app.inputCount, rank, size(apps))}`;
+    const basis = exposureReason(app.inputCount, rank, size(apps));
+    const reason = allowed
+      ? `Allowed by your team. ${basis}`
+      : knownVendor
+        ? basis
+        : `Unknown vendor (not in the catalog), so at least medium. ${basis}`;
     const risk: RiskAssessment = { score, level: levelFor(score), inputEvents: app.inputCount, knownVendor, reason };
     return { domain: app.appDomain, risk };
   });

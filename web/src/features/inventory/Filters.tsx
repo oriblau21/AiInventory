@@ -55,7 +55,7 @@ export function Filters(props: FiltersProps) {
         value={props.search}
         onChange={(event) => props.onSearchChange(event.target.value)}
       />
-      <ChipGroup name="Risk" options={RISK_LEVELS} selected={props.risk} onChange={props.onRiskChange} />
+      <ChipGroup name="Data exposure" options={RISK_LEVELS} selected={props.risk} onChange={props.onRiskChange} />
       <ChipGroup name="Verdict" options={VERDICTS} selected={props.verdict} onChange={props.onVerdictChange} />
       {hasFilters && (
         <button type="button" className="link-button" onClick={props.onClear}>
