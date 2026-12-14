@@ -1,11 +1,3 @@
-/**
- * Loads seed events by POSTing them to the running API, the same path the
- * browser extension uses, so seeding exercises validation, dedupe and
- * rollups for real.
- *
- *   pnpm seed                         # data/events.json -> http://localhost:$PORT
- *   pnpm seed -- --file x.json --url http://host:4000 --batch 500
- */
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { chunk, get, groupBy, isArray, isString, keys, size, sumBy, toNumber, without } from 'lodash-es';
@@ -18,7 +10,6 @@ const config = loadConfig();
 const log = createLoggerFromConfig(config).child({ component: 'seed' });
 
 const { values } = parseArgs({
-  // pnpm passes a literal "--" through (`pnpm seed -- --file x`); drop it.
   args: without(process.argv.slice(2), '--'),
   options: {
     file: { type: 'string', default: 'data/events.json' },

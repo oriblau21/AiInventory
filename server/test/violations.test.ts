@@ -79,7 +79,7 @@ describe('policy violations (blocked but still used)', () => {
   it('keeps the count when blocked again, and starts over after any verdict change', async () => {
     await setVerdict('nova-ai-chat.xyz', 'blocked');
     await ingest([rawEvent({ app_domain: 'nova-ai-chat.xyz', timestamp: inAMoment() })]);
-    await setVerdict('nova-ai-chat.xyz', 'blocked'); // same verdict: nothing changes
+    await setVerdict('nova-ai-chat.xyz', 'blocked');
     expect(await violation('nova-ai-chat.xyz')).toMatchObject({ events: 1 });
 
     const unblocked = await setVerdict('nova-ai-chat.xyz', 'unreviewed');
@@ -126,7 +126,7 @@ describe('database created by an older version', () => {
     const [app] = await store.listApps('acme-corp');
     expect(app).toMatchObject({ appDomain: 'claude.ai', eventCount: 7, violationCount: 0, violationLastSeen: null });
     await store.close();
-    // Opening again is a no-op (columns already there).
+
     const again = createSqliteStore({ url: dbPath, log: silentLog });
     expect(await again.listApps('acme-corp')).toHaveLength(1);
     await again.close();

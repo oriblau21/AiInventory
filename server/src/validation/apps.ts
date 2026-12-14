@@ -36,10 +36,6 @@ export enum SortOrder {
   Desc = 'desc',
 }
 
-/**
- * "a,b" or ?x=a&x=b (Express gives an array) → ["a", "b"], lower-cased,
- * blanks and repeats dropped. An all-blank value means "no filter".
- */
 const multiValue = <T extends string>(allowed: z.ZodType<T, string>) =>
   z
     .union([z.string(), z.array(z.string())])
@@ -78,7 +74,7 @@ export const listAppsQuerySchema = z.object({
     .optional()
     .transform((raw): string | undefined => (isUndefined(raw) || trim(raw) === '' ? undefined : toLower(trim(raw))))
     .pipe(z.enum(SortOrder).optional()),
-  /** "true": only blocked apps used after the block; "false": only the rest; empty: no filter. */
+
   violation: z
     .string()
     .optional()
@@ -91,7 +87,6 @@ export const listAppsQuerySchema = z.object({
 
 export type ListAppsQuery = z.infer<typeof listAppsQuerySchema>;
 
-/** Parses GET /apps query params. Unknown params are ignored; bad values are a 400. */
 export function parseListAppsQuery(query: unknown): ListAppsQuery {
   const parsed = listAppsQuerySchema.safeParse(query);
   if (!parsed.success) {
@@ -102,17 +97,12 @@ export function parseListAppsQuery(query: unknown): ListAppsQuery {
   return parsed.data;
 }
 
-/** Normalizes the :domain path param the same way ingest normalizes app_domain. */
 export function parseDomainParam(raw: unknown): string {
   const parsed = appDomainSchema.safeParse(raw);
   if (!parsed.success) throw appError(400, 'INVALID_DOMAIN', 'The app domain is not a valid hostname');
   return parsed.data;
 }
 
-/**
- * PATCH body: { verdict }. A missing, empty or non-string verdict is a
- * malformed request (400); a well-formed but unknown value is 422.
- */
 export function parseVerdictBody(body: unknown): Verdict {
   const raw: unknown = get(body, 'verdict');
   if (!isString(raw) || trim(raw) === '') {

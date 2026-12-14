@@ -3,6 +3,8 @@
 Ingests AI discovery events from the browser extension, rolls them up into an
 inventory of AI apps per tenant, and lets a reviewer allow or block each app.
 
+See [SOLUTION.md](SOLUTION.md) for the write-up and [CLAUDE.md](CLAUDE.md) for a guide for coding agents.
+
 ## Layout
 
 ```
@@ -18,8 +20,6 @@ Requires Node 20+ and pnpm 10.
 
 ```bash
 pnpm i
-cp server/.env.example server/.env
-cp web/.env.example web/.env
 pnpm dev            # server on :4000, web on :5173 (proxies /api -> server)
 ```
 

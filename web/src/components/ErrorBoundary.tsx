@@ -3,7 +3,7 @@ import { log } from '../logger';
 
 interface Props {
   children: ReactNode;
-  /** Rendered instead of the crashed subtree. */
+
   fallback?: (error: Error, reset: () => void) => ReactNode;
 }
 
@@ -11,11 +11,6 @@ interface State {
   error: Error | null;
 }
 
-/**
- * Catches render errors below it, reports them through the logger and shows
- * a recoverable fallback instead of a blank page. (React only supports error
- * boundaries as class components.)
- */
 export class ErrorBoundary extends Component<Props, State> {
   override state: State = { error: null };
 

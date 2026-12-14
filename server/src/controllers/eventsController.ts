@@ -4,7 +4,6 @@ import { appError } from '../errors/index.js';
 import type { InventoryStore } from '../store/index.js';
 import { parseEventBatch, type RejectedEvent } from '../validation/events.js';
 
-/** Response of POST /events. received = accepted + duplicates + rejected. */
 export interface IngestResponse {
   received: number;
   accepted: number;
@@ -19,11 +18,6 @@ export interface EventsController {
 
 export function createEventsController(store: InventoryStore): EventsController {
   return {
-    /**
-     * Ingest discovery events. Idempotent on event_id per tenant.
-     * 200 when at least one event was valid (stored or duplicate), with any
-     * rejected events listed in `errors`; 400 when every event was invalid.
-     */
     ingest: async (req, res) => {
       const { tenantId, log } = res.locals;
       const batch = parseEventBatch(req.body, tenantId);

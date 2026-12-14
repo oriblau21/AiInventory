@@ -2,8 +2,6 @@ packages:
   - server
   - web
 
-# pnpm 10 skips dependency install scripts unless allowed here.
-# better-sqlite3 builds its native SQLite binding; esbuild fetches its binary (Vite, tsx).
 onlyBuiltDependencies:
   - better-sqlite3
   - esbuild

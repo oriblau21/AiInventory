@@ -10,10 +10,6 @@ export const clientEnvSchema = z.object({
 
 export type ClientEnv = z.infer<typeof clientEnvSchema>;
 
-/**
- * Validates the bundled VITE_* config. Unlike the server we do not crash on
- * a bad value: the UI logs the problem and falls back to safe defaults.
- */
 export function parseClientEnv(source: Record<string, unknown>): {
   env: ClientEnv;
   issues: string[];

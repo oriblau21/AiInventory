@@ -10,8 +10,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       port,
-      // The browser calls /api/*; Vite forwards it to the server without the
-      // prefix, so there is no CORS in dev and the API paths match the spec.
+
       proxy: {
         '/api': {
           target: apiTarget,

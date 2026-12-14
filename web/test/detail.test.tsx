@@ -66,7 +66,6 @@ interface Options {
   detailStatus?: number;
 }
 
-/** A tiny in-memory server: one app whose verdict PATCH really changes. */
 function stubServer({
   domain = 'claude.ai',
   overrides = {},
@@ -152,7 +151,7 @@ describe('app detail panel', () => {
     expect(dialog.getByText('112')).toBeTruthy();
     expect(dialog.getByText('High · 97')).toBeTruthy();
     expect(dialog.getByText('Events per day, last 30 days')).toBeTruthy();
-    expect(dialog.getByText('· 34 total')).toBeTruthy(); // 29 days × 1 + 5
+    expect(dialog.getByText('· 34 total')).toBeTruthy();
     const users = dialog.getAllByRole('row');
     expect(users).toHaveLength(3);
     expect(within(users[1] as HTMLElement).getByText('alice@acme.com')).toBeTruthy();
@@ -273,7 +272,7 @@ describe('app detail panel', () => {
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByText('Top users');
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
-    // Shift+Tab from the first focusable element wraps to the last one, inside the panel.
+
     const close = within(dialog).getByRole('button', { name: 'Close' });
     close.focus();
     await userEvent.tab({ shift: true });

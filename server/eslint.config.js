@@ -5,7 +5,6 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  // generate-seed.ts is the assignment's provided generator, kept unchanged.
   { ignores: ['dist/', 'coverage/', 'data/', 'scripts/generate-seed.ts'] },
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
@@ -18,14 +17,13 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
-      // Express global augmentation needs `namespace Express`.
+
       '@typescript-eslint/no-namespace': ['error', { allowDeclarations: true }],
       eqeqeq: ['error', 'always'],
       'no-console': 'error',
     },
   },
   {
-    // supertest types response bodies as `any`; tests assert on them directly.
     files: ['test/**/*.ts'],
     rules: {
       '@typescript-eslint/no-unsafe-member-access': 'off',
@@ -39,6 +37,6 @@ export default tseslint.config(
     files: ['eslint.config.js', 'vitest.config.ts'],
     extends: [tseslint.configs.disableTypeChecked],
   },
-  // Formatting belongs to Prettier; turn off ESLint rules that would fight it.
+
   prettier,
 );

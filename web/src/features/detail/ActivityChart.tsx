@@ -7,7 +7,6 @@ const shortDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'nume
 const longDay = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
 const dayLabel = (day: string, format: Intl.DateTimeFormat): string => format.format(Date.parse(`${day}T00:00:00Z`));
 
-/** Events per UTC day for the last 30 days: one series, so no legend. */
 export function ActivityChart({ daily }: { daily: AppDetail['daily'] }) {
   const total = sumBy(daily, 'events');
   return (

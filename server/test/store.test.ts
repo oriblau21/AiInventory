@@ -4,7 +4,7 @@ import { createSqliteStore } from '../src/store/sqlite/sqliteStore.js';
 import { makeTestStore, silentLog } from './helpers.js';
 
 const DAY = 86_400_000;
-const T0 = Date.UTC(2026, 11, 1, 12); // 2026-12-01 12:00 UTC
+const T0 = Date.UTC(2026, 11, 1, 12);
 
 let n = 0;
 const ev = (overrides: Partial<DiscoveryEvent> = {}): DiscoveryEvent => ({
@@ -99,7 +99,7 @@ describe('SQLite store: aggregate on write', () => {
   });
 
   it('rolls back the whole batch when one event fails mid-transaction', async () => {
-    const bad = ev({ direction: 'sideways' as Direction }); // bypasses validation, hits the CHECK constraint
+    const bad = ev({ direction: 'sideways' as Direction });
     await expect(ctx.store.ingestEvents([ev(), bad])).rejects.toThrow();
     expect(q('SELECT COUNT(*) n FROM events')).toEqual({ n: 0 });
     expect(q('SELECT COUNT(*) n FROM app_stats')).toEqual({ n: 0 });

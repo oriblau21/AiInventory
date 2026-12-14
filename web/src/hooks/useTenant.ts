@@ -13,11 +13,6 @@ const readStored = (): string | null => {
   }
 };
 
-/**
- * The tenants that have data, and the one being viewed. The choice survives
- * reloads (localStorage); a stored tenant that no longer exists falls back
- * to the first one. Stands in for the signed-in user's organization.
- */
 export function useTenant() {
   const tenantsQuery = useTenants();
   const [chosen, setChosen] = useState<string | null>(readStored);
@@ -31,7 +26,7 @@ export function useTenant() {
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch {
-      // Storage can be unavailable (private mode); the choice just won't persist.
+      log.debug('storage unavailable, tenant choice not persisted');
     }
   }, []);
 

@@ -23,12 +23,11 @@ export default tseslint.config(
       '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       eqeqeq: ['error', 'always'],
-      // Log through the pino logger; the console sink itself is pino's.
+
       'no-console': 'error',
     },
   },
   {
-    // Vitest's asymmetric matchers (expect.objectContaining) are typed `any`.
     files: ['test/**/*.{ts,tsx}'],
     rules: { '@typescript-eslint/no-unsafe-assignment': 'off' },
   },
@@ -37,6 +36,6 @@ export default tseslint.config(
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { globals: globals.node },
   },
-  // Formatting belongs to Prettier; turn off ESLint rules that would fight it.
+
   prettier,
 );

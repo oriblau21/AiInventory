@@ -11,7 +11,6 @@ import { requestContext } from '../src/middleware/requestContext.js';
 import { withStoreErrors } from '../src/store/errors.js';
 import { mapSqliteError } from '../src/store/sqlite/errors.js';
 
-/** An app with throwing routes and a logger whose lines we can inspect. */
 function harness(routes: (app: express.Express) => void) {
   const lines: Array<Record<string, unknown>> = [];
   const stream = new Writable({

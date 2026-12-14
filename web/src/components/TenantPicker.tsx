@@ -6,7 +6,6 @@ export interface TenantPickerProps {
   onChange: (tenant: string) => void;
 }
 
-/** Stands in for the signed-in user's organization switcher. */
 export function TenantPicker({ tenants, tenant, onChange }: TenantPickerProps) {
   return (
     <label className="tenant-picker">

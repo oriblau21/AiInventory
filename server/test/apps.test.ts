@@ -27,7 +27,6 @@ const patch = (path: string, body: unknown, tenant: string | null = TENANT) => {
 };
 const domains = (res: request.Response): string[] => map(res.body.items, 'domain');
 
-/** chatgpt: 3 events / 2 users; claude: 2 / 1 (1 file); nova-ai-chat.xyz: 1 / 1; cursor: 4 / 4. */
 async function seedBasic(): Promise<void> {
   await ingest([
     rawEvent({ app_domain: 'chatgpt.com', user: 'alice@acme.com', timestamp: hoursAgo(24 * 10) }),
@@ -91,7 +90,7 @@ describe('GET /apps', () => {
   it('raises an app missing from the catalog to at least medium', async () => {
     await seedBasic();
     const nova = (await get('/apps?search=nova')).body.items[0];
-    // nova has the fewest input events (exposure 0), the catalog floor lifts it
+
     expect(nova.risk).toMatchObject({ score: 34, level: 'medium', inputEvents: 1, knownVendor: false });
     expect(nova.risk.reason).toContain('Unknown vendor');
   });
@@ -127,7 +126,7 @@ describe('GET /apps', () => {
       const res = await get('/apps');
       const scores = map(res.body.items, 'risk.score');
       expect(scores).toEqual([...scores].sort((a, b) => b - a));
-      // input events: cursor 4, chatgpt 2, claude 2, nova 1 (ties broken by domain)
+
       expect(domains(res)).toEqual(['cursor.sh', 'chatgpt.com', 'claude.ai', 'nova-ai-chat.xyz']);
     });
 
@@ -263,7 +262,7 @@ describe('GET /apps/:domain', () => {
       { user: 'alice@acme.com', events: 2, lastSeen: expect.any(String) },
       { user: 'bob@acme.com', events: 1, lastSeen: expect.any(String) },
     ]);
-    // risk is relative to the tenant: chatgpt (2 inputs) ties claude, above nova (1), below cursor (4)
+
     expect(res.body.risk).toMatchObject({ score: 50, level: 'medium', inputEvents: 2 });
   });
 

@@ -3,7 +3,5 @@ dist
 coverage
 pnpm-lock.yaml
 server/data
-# The assignment's provided generator, kept unchanged.
 server/scripts/generate-seed.ts
-# Docs keep hand-written tables (long rows don't align well).
 *.md

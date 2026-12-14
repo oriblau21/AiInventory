@@ -2,7 +2,6 @@ import { forEach, isEmpty, join, toString } from 'lodash-es';
 import { z } from 'zod';
 import { apiRequest } from './client';
 
-/** Mirrors the server's enums. The response schema rejects anything else. */
 export const VERDICTS = ['unreviewed', 'allowed', 'blocked'] as const;
 export const RISK_LEVELS = ['low', 'medium', 'high'] as const;
 export const SORT_FIELDS = ['risk', 'events', 'users', 'lastSeen', 'firstSeen', 'domain'] as const;
@@ -14,7 +13,6 @@ export type SortOrder = 'asc' | 'desc';
 
 export const RISK_STEP_IDS = ['exposure', 'catalogFloor', 'allowedOverride'] as const;
 
-/** One rule's effect on the score, in the order the server applied them. */
 export const riskStepSchema = z.object({
   id: z.enum(RISK_STEP_IDS),
   applied: z.boolean(),
@@ -43,7 +41,7 @@ export const appSummarySchema = z.object({
   verdict: z.enum(VERDICTS),
   verdictUpdatedAt: z.string().nullable(),
   risk: riskSchema,
-  /** Set when the app is blocked but was used after the block. */
+
   violation: z.object({ events: z.number().int().min(1), blockedAt: z.string(), lastSeen: z.string() }).nullable(),
 });
 export type AppSummary = z.infer<typeof appSummarySchema>;
@@ -61,7 +59,7 @@ export interface AppListQuery {
   verdict: Verdict[];
   risk: RiskLevel[];
   search: string;
-  /** Only blocked apps used after the block. */
+
   violationsOnly: boolean;
   sort: SortField;
   order: SortOrder;
@@ -69,7 +67,6 @@ export interface AppListQuery {
   pageSize: number;
 }
 
-/** Builds the GET /apps query string; empty filters are left out. */
 export function toSearchParams(query: AppListQuery): string {
   const params = new URLSearchParams();
   if (!isEmpty(query.verdict)) params.set('verdict', join(query.verdict, ','));
@@ -93,7 +90,7 @@ export const listApps = (tenant: string, query: AppListQuery, signal?: AbortSign
 
 export const appDetailSchema = appSummarySchema.extend({
   topUsers: z.array(z.object({ user: z.string(), events: z.number().int().min(0), lastSeen: z.string() })),
-  /** Exactly 30 UTC days ending today, oldest first; missing days are 0. */
+
   daily: z.array(z.object({ day: z.string(), events: z.number().int().min(0) })),
 });
 export type AppDetail = z.infer<typeof appDetailSchema>;

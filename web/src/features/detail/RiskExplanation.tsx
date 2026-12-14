@@ -8,7 +8,6 @@ const STEP_TITLES: Record<RiskStep['id'], string> = {
   allowedOverride: 'Your verdict',
 };
 
-/** "Why this score": each scoring rule in order, what it did, and the score after it. */
 export function RiskExplanation({ risk }: { risk: AppSummary['risk'] }) {
   return (
     <div className="risk-explanation">

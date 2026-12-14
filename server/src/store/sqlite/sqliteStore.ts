@@ -11,7 +11,6 @@ import { mapSqliteError } from './errors.js';
 import { ADDED_COLUMNS, SCHEMA_SQL } from './schema.js';
 
 export interface SqliteStoreOptions {
-  /** File path, or ":memory:" (tests). */
   url: string;
   log: Logger;
 }
@@ -35,13 +34,12 @@ interface AppStatsRow {
 
 const VERDICTS: string[] = values(Verdict);
 
-/** UTC calendar day of an epoch-ms timestamp. */
 const utcDay = (ts: number): string => new Date(ts).toISOString().slice(0, 10);
 
 function openDatabase(url: string): Database.Database {
   if (url !== MEMORY) mkdirSync(dirname(url), { recursive: true });
   const db = new Database(url);
-  db.pragma('journal_mode = WAL'); // readers don't block the ingest writer
+  db.pragma('journal_mode = WAL');
   db.pragma('synchronous = NORMAL');
   db.pragma('busy_timeout = 5000');
   db.exec(SCHEMA_SQL);
@@ -49,7 +47,6 @@ function openDatabase(url: string): Database.Database {
   return db;
 }
 
-/** Brings a database created by an older version up to the current columns. */
 function addMissingColumns(db: Database.Database): void {
   for (const { table, column, sql } of ADDED_COLUMNS) {
     const existing = db.prepare<[], { name: string }>(`SELECT name FROM pragma_table_info('${table}')`).all();
@@ -61,9 +58,6 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
   const db = withStoreErrors(mapSqliteError, () => openDatabase(url));
 
   const insertEvent = db.prepare<[string, string, string, string, number, string, string, number]>(
-    // ON CONFLICT DO NOTHING (not INSERT OR IGNORE): only a repeated key is a
-    // duplicate. OR IGNORE would also swallow CHECK/NOT NULL violations and
-    // silently count bad rows as "duplicates".
     `INSERT INTO events (tenant_id, event_id, user, app_domain, ts, direction, content_type, received_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (tenant_id, event_id) DO NOTHING`,
@@ -86,8 +80,6 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
        user_count  = user_count + excluded.user_count,
        first_seen  = MIN(first_seen, excluded.first_seen),
        last_seen   = MAX(last_seen, excluded.last_seen),
-       -- A blocked app used after the block: a policy violation. Column
-       -- references here read the row as it was before this update.
        violation_count = violation_count +
          CASE WHEN verdict = 'blocked' AND excluded.last_seen > verdict_updated_at THEN 1 ELSE 0 END,
        violation_last_seen =
@@ -116,8 +108,7 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
   const selectDaily = db.prepare<[string, string, string], { day: string; event_count: number }>(
     `SELECT day, event_count FROM app_daily WHERE tenant_id = ? AND app_domain = ? AND day >= ? ORDER BY day`,
   );
-  // verdict_updated_at only moves when the verdict actually changes, and a
-  // change starts violations from zero (they count use after the latest block).
+
   const updateVerdict = db.prepare<[{ verdict: string; at: number; tenantId: string; appDomain: string }]>(
     `UPDATE app_stats SET
        violation_count     = CASE WHEN verdict = @verdict THEN violation_count ELSE 0 END,
@@ -127,7 +118,6 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
      WHERE tenant_id = @tenantId AND app_domain = @appDomain`,
   );
 
-  /** Defensive: an unexpected stored verdict reads as unreviewed (and is logged) rather than crashing. */
   const toAppStats = (row: AppStatsRow): AppStats => {
     let verdict = row.verdict as Verdict;
     if (!includes(VERDICTS, row.verdict)) {
@@ -150,11 +140,6 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
     };
   };
 
-  /**
-   * One transaction per batch: an event's rollups are updated only if the
-   * event row itself was new, so duplicates (including the seed's re-sent
-   * ids with a fresh "now" timestamp) never inflate counts or last_seen.
-   */
   const ingestTx = db.transaction((events: readonly DiscoveryEvent[]): number => {
     const receivedAt = Date.now();
     let accepted = 0;
@@ -169,7 +154,7 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
         e.contentType,
         receivedAt,
       );
-      if (inserted.changes === 0) continue; // duplicate event_id
+      if (inserted.changes === 0) continue;
       accepted += 1;
 
       const isNewUser = insertAppUser.run(e.tenantId, e.appDomain, e.user, e.timestamp).changes;
@@ -188,11 +173,6 @@ export function createSqliteStore({ url, log }: SqliteStoreOptions): InventorySt
     return accepted;
   });
 
-  /**
-   * better-sqlite3 is synchronous; the store interface is async so network
-   * databases fit. Each call runs through the driver's error mapper and
-   * turns a thrown error into a rejected promise.
-   */
   const run = <T>(operation: () => T): Promise<T> =>
     new Promise<T>((resolve) => resolve(withStoreErrors(mapSqliteError, operation)));
 

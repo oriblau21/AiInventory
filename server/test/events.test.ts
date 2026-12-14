@@ -19,7 +19,6 @@ const post = (body: unknown, tenant: string | null = 'acme-corp') => {
   return req.send(body as object);
 };
 
-/** First issue of the first rejected event, from a 400 (all invalid) or a partial 200. */
 const firstIssue = (res: request.Response): { path: string; message: string } => {
   const rejected = res.status === 200 ? res.body.errors : res.body.error.details.rejected;
   return rejected[0].issues[0];

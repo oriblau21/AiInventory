@@ -4,11 +4,6 @@ import { LogSinkType } from './types.js';
 
 type SinkFactory = (config: Env) => TransportTargetOptions;
 
-/**
- * Maps each LOG_SINKS value to a pino transport target. Typed as a full
- * Record, so a new LogSinkType value fails to compile until it is registered
- * here. Adding a monitoring tool = an enum value + its pino transport.
- */
 const sinkFactories: Record<LogSinkType, SinkFactory> = {
   [LogSinkType.Console]: (config) =>
     config.LOG_FORMAT === 'pretty'

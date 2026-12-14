@@ -18,18 +18,12 @@ export interface AppDeps {
   store: InventoryStore;
 }
 
-/** Max JSON body size. Ingest batches are capped well below this. */
 const JSON_BODY_LIMIT = '1mb';
 
-/**
- * Builds the Express app without listening, so tests can drive it with
- * supertest and the entry point stays a thin shell.
- */
 export function createApp({ config, log, store }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
-  // Standard security headers (CSP, nosniff, frame-ancestors, HSTS...). The API
-  // only serves JSON, so the defaults cost nothing and harden error pages too.
+
   app.use(helmet());
 
   app.use(...requestContext(log));

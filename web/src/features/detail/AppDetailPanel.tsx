@@ -24,7 +24,6 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-/** Side panel for one app: aggregates, risk, verdict, 30-day chart, top users. */
 export function AppDetailPanel({ tenant, domain, onClose }: AppDetailPanelProps) {
   const app = useApp(tenant, domain);
 
@@ -38,16 +37,12 @@ export function AppDetailPanel({ tenant, domain, onClose }: AppDetailPanelProps)
 
   return (
     <div className="panel-backdrop" onClick={onClose}>
-      {/*
-        Keeps Tab inside the panel while it is open and returns focus to the
-        element that opened it on close. Escape and outside clicks are handled
-        here, so the trap itself never deactivates on them.
-      */}
+      {}
       <FocusTrap
         focusTrapOptions={{
           escapeDeactivates: false,
           allowOutsideClick: true,
-          // Visibility checks need real layout; the panel is always visible.
+
           tabbableOptions: { displayCheck: 'none' },
         }}
       >

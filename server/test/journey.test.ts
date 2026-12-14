@@ -1,8 +1,3 @@
-/**
- * The product's main flow end to end, through the HTTP API, on one database:
- * ingest → inventory → detail → verdicts change risk → violation → restart.
- * The other suites cover each step's edge cases; this one checks they fit.
- */
 import { pino } from 'pino';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -31,13 +26,11 @@ describe('main flow', () => {
       rawEvent({ app_domain: 'nova-ai-chat.xyz', user: 'u3@acme.com', direction: 'output' }),
     ];
 
-    // 1. Ingest, including a re-sent batch (idempotent).
     const first = await api().post('/events').set('X-Tenant-Id', TENANT).send(events);
     expect(first.body).toMatchObject({ received: 9, accepted: 9, duplicates: 0 });
     const again = await api().post('/events').set('X-Tenant-Id', TENANT).send(events);
     expect(again.body).toMatchObject({ accepted: 0, duplicates: 9 });
 
-    // 2. Tenants and the inventory, riskiest first.
     expect((await api().get('/tenants')).body).toEqual({ tenants: [TENANT] });
     const list = await api().get('/apps').set('X-Tenant-Id', TENANT);
     expect(list.body.items.map((a: { domain: string }) => a.domain)).toEqual([
@@ -45,16 +38,14 @@ describe('main flow', () => {
       'claude.ai',
       'nova-ai-chat.xyz',
     ]);
-    expect(list.body.items[2].risk).toMatchObject({ level: 'medium', knownVendor: false }); // catalog floor
+    expect(list.body.items[2].risk).toMatchObject({ level: 'medium', knownVendor: false });
 
-    // 3. Detail: aggregates, explanation, top users, 30-day chart.
     const detail = await api().get('/apps/claude.ai').set('X-Tenant-Id', TENANT);
     expect(detail.body).toMatchObject({ events: 2, users: 2, inputEvents: 2, fileEvents: 1 });
     expect(detail.body.risk.steps).toHaveLength(3);
     expect(detail.body.topUsers).toHaveLength(2);
     expect(detail.body.daily).toHaveLength(30);
 
-    // 4. Allow → risk 0; block another → violation once it's used again.
     const allowed = await api().patch('/apps/chatgpt.com').set('X-Tenant-Id', TENANT).send({ verdict: 'allowed' });
     expect(allowed.body.risk).toMatchObject({ score: 0, level: 'low' });
     await api().patch('/apps/nova-ai-chat.xyz').set('X-Tenant-Id', TENANT).send({ verdict: 'blocked' });
@@ -64,7 +55,6 @@ describe('main flow', () => {
     expect(violations.body.items).toHaveLength(1);
     expect(violations.body.items[0]).toMatchObject({ domain: 'nova-ai-chat.xyz', violation: { events: 1 } });
 
-    // 5. Restart: a new store and app on the same file see the same state.
     const before = (await api().get('/apps').set('X-Tenant-Id', TENANT)).body;
     await ctx.store.close();
     const store = createSqliteStore({ url: ctx.dbPath, log: pino({ level: 'silent' }) });

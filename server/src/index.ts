@@ -10,7 +10,6 @@ function main(): void {
   try {
     config = loadConfig();
   } catch (error) {
-    // The logger depends on config, so config errors go straight to stderr.
     process.stderr.write(`${error instanceof ConfigError ? error.message : toString(error)}\n`);
     process.exit(1);
   }
@@ -42,7 +41,7 @@ function main(): void {
     if (shuttingDown) return;
     shuttingDown = true;
     log.info({ reason }, 'shutting down');
-    // Force exit if connections refuse to drain.
+
     const timer = setTimeout(() => process.exit(exitCode), 5000);
     timer.unref();
     server.close(() => {
@@ -56,12 +55,10 @@ function main(): void {
   process.on('SIGINT', () => shutdown('SIGINT', 0));
   process.on('SIGTERM', () => shutdown('SIGTERM', 0));
 
-  // A rejected promise nobody awaited is a bug: log it loudly, keep serving.
   process.on('unhandledRejection', (reason) => {
     log.error({ err: reason }, 'unhandled promise rejection');
   });
 
-  // After an uncaught exception the process state is unknown: log and exit.
   process.on('uncaughtException', (error) => {
     log.error({ err: error }, 'uncaught exception, exiting');
     shutdown('uncaughtException', 1);
