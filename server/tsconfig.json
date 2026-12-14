@@ -8,5 +8,6 @@
     "types": ["node"],
     "sourceMap": true
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "scripts"],
+  "exclude": ["scripts/generate-seed.ts"]
 }

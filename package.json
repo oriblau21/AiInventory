@@ -12,6 +12,8 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "start": "pnpm --filter ./server start"
+    "start": "pnpm --filter ./server start",
+    "seed:generate": "pnpm --filter ./server seed:generate",
+    "seed": "pnpm --filter ./server seed"
   }
 }
