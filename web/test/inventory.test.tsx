@@ -264,6 +264,23 @@ describe('inventory page', () => {
     expect(await screen.findByText('No AI apps discovered for this tenant yet.')).toBeTruthy();
   });
 
+  it('shows an error with retry when tenants cannot be loaded', async () => {
+    let fail = true;
+    const fetchMock = stubServer();
+    const answer = fetchMock.getMockImplementation() as (input: string, init?: RequestInit) => Promise<Response>;
+    fetchMock.mockImplementation((input: string, init?: RequestInit) =>
+      fail && input === '/api/tenants'
+        ? Promise.resolve(json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Database is busy' } }, 503))
+        : answer(input, init),
+    );
+    renderApp();
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText("Couldn't load tenants")).toBeTruthy();
+    fail = false;
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('acme-corp-app.com')).toBeTruthy();
+  });
+
   it('explains how to seed when there are no tenants', async () => {
     stubServer({ tenants: [] });
     renderApp();

@@ -37,6 +37,17 @@ Each package also runs on its own: `pnpm --filter ./server dev`, `pnpm --filter 
 Other scripts: `pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm lint` (ESLint, must pass with 0 warnings),
 `pnpm format` / `pnpm format:check` (Prettier).
 
+### Tests
+
+- `pnpm test`: unit and integration tests for both packages (Vitest; supertest
+  against a real temp SQLite file on the server, Testing Library on the web).
+  `server/test/journey.test.ts` runs the whole product flow through the API:
+  ingest (twice) → inventory → detail → allow → block → violation → restart.
+- `pnpm test:coverage`: the same with a coverage report (server ~97% lines, web ~91%).
+- `pnpm e2e`: the same flow in a real browser (Playwright) against the real
+  server and web app on ports 4100 / 5180 with a throwaway database. First run
+  on a machine: `pnpm --filter ./web exec playwright install chromium`.
+
 ## API
 
 All tenant-scoped routes require an `X-Tenant-Id` header (in production this

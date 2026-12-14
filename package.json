@@ -18,7 +18,9 @@
     "lint": "pnpm -r lint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "demo:violation": "pnpm --filter ./server demo:violation"
+    "demo:violation": "pnpm --filter ./server demo:violation",
+    "e2e": "pnpm --filter ./web e2e",
+    "test:coverage": "pnpm -r test:coverage"
   },
   "devDependencies": {
     "prettier": "^3.10.3"
