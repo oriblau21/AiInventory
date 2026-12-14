@@ -103,9 +103,31 @@ There are no weights. A hand-curated catalog of known AI apps
 (`server/src/risk/catalog.ts`) only sets a floor: an app that isn't in it is
 raised to at least medium, and `risk.knownVendor` / `risk.reason` say so.
 
+### `GET /tenants`
+
+`200 { tenants: ["acme-corp", ...] }`: tenants that have data, sorted, for the
+UI's tenant picker. No tenant header needed (in production this would be the
+signed-in user's organizations).
+
 ### `GET /health`
 
 `200 { status: "ok", db: "sqlite", ... }`, or 503 when the database can't be reached.
+
+## UI
+
+The inventory page (`web/src/features/inventory/`) lists the selected tenant's
+apps, riskiest first:
+
+- **Tenant picker** in the header; the choice is remembered in `localStorage`.
+- **Filters**: search by domain (debounced 300 ms), risk level and verdict chips
+  (multi-select; none selected = no filter). Any change goes back to page 1.
+- **Sort** by clicking a column header (App, Risk, Events, Users, First / Last
+  seen); a second click flips the order.
+- **Pagination**: 25 per page; the current rows stay visible while the next page loads.
+- **Risk badge** shows level and score; hover for the reason. Apps missing from
+  the catalog get an "Unknown vendor" tag.
+- Loading, empty ("no apps yet" vs "no match"), and error states, with the
+  request id and a retry.
 
 ## Data model (SQLite, aggregate on write)
 

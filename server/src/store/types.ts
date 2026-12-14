@@ -19,6 +19,8 @@ export interface InventoryStore {
    * updates the per-app rollups for newly stored events only, atomically.
    */
   ingestEvents(events: readonly DiscoveryEvent[]): Promise<IngestResult>;
+  /** Tenants that have at least one stored event, sorted by id. */
+  listTenants(): Promise<string[]>;
   /** All app rollups of a tenant (one row per app; bounded by the number of apps). */
   listApps(tenantId: string): Promise<AppStats[]>;
   /** Heaviest users of an app, most events first. */

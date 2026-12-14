@@ -33,6 +33,10 @@ It feeds SOLUTION.md.
 | 26 | **`GET /apps/:domain` chart is exactly 30 UTC days ending today, zero-filled**; top users capped at 10 | The UI can render it directly with no gaps; events older than 30 days still count in totals | Return only days with data |
 | 27 | **ESLint on both packages** (Ori), typescript-eslint `recommendedTypeChecked` + `no-explicit-any`, type-only imports, `eqeqeq`, `no-console`; web adds react-hooks and react-refresh. `pnpm lint` must pass with 0 warnings. Test files may read untyped supertest / matcher values | Type-aware rules catch unsafe `any` flows and floating promises that `tsc` allows | Biome (faster, fewer type-aware rules); no lint |
 | 28 | **TypeScript 6.0 instead of 7.0** | typescript-eslint supports TypeScript < 6.1 today; nothing in the code needs 7.0 | Stay on 7.0 without type-aware lint |
+| 29 | **`GET /tenants` for the tenant picker**, listing tenants that have data | The picker shows real tenants instead of a hard-coded list; stands in for "organizations of the signed-in user" | Hard-coded tenant list in the UI config; free-text tenant field |
+| 30 | **Inventory view state lives in the page (React state), not the URL**; the tenant choice is kept in `localStorage`; switching tenant resets filters and page | Simple and readable for one page; no router needed yet | Sync filters / sort / page to the URL (shareable links, back button): a small follow-up once the detail view adds routing |
+| 31 | **Search debounced 300 ms; previous page kept on screen while loading** (TanStack `keepPreviousData`) | One request per pause in typing; no table flicker on sort / page | Search on Enter only; a spinner replacing the table |
+| 32 | **The UI validates every API response with zod** (same as M0's client) | A contract drift shows a clear error instead of a broken table | Trust the response types |
 
 ## Risk score: the give and take (#20–#23)
 
