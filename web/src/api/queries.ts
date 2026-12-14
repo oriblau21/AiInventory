@@ -4,10 +4,6 @@ import { getApp, listApps, setVerdict, type AppListQuery, type Verdict } from '.
 import { getHealth } from './health';
 import { listTenants } from './tenants';
 
-/**
- * Every query key in one place. App keys nest under the tenant, so
- * invalidating `apps.tenant(t)` refreshes that tenant's list and details.
- */
 export const queryKeys = {
   health: ['health'] as const,
   tenants: ['tenants'] as const,
@@ -30,7 +26,6 @@ export const useHealth = () =>
 
 export const useTenants = () => useQuery({ queryKey: queryKeys.tenants, queryFn: ({ signal }) => listTenants(signal) });
 
-/** One page of the inventory. Keeps the current rows on screen while the next page / sort loads. */
 export const useApps = (tenant: string, query: AppListQuery) =>
   useQuery({
     queryKey: queryKeys.apps.list(tenant, query),
@@ -44,11 +39,6 @@ export const useApp = (tenant: string, domain: string) =>
     queryFn: ({ signal }) => getApp(tenant, domain, signal),
   });
 
-/**
- * Sets an app's verdict. The risk score depends on it and is computed by the
- * server, so after it confirms we refetch the tenant's list and details
- * rather than guess the new score.
- */
 export function useSetVerdict(tenant: string, domain: string) {
   const queryClient = useQueryClient();
   return useMutation({

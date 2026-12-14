@@ -37,7 +37,6 @@ interface FakeServer {
   apps?: (url: URL, tenant: string | null) => Response;
 }
 
-/** Answers /api/tenants, /api/apps and /api/health like the server would. */
 function stubServer({ tenants = ['acme-corp', 'initech'], apps }: FakeServer = {}): Mock {
   const fetchMock = vi.fn((input: string, init?: RequestInit) => {
     const url = new URL(input, 'http://localhost');
@@ -106,7 +105,7 @@ describe('inventory page', () => {
     });
     renderApp();
     const rows = await screen.findAllByRole('row');
-    expect(rows).toHaveLength(3); // header + 2
+    expect(rows).toHaveLength(3);
     const nova = within(rows[2] as HTMLElement);
     expect(nova.getByText('nova-ai-chat.xyz')).toBeTruthy();
     expect(nova.getByText('Unknown vendor')).toBeTruthy();

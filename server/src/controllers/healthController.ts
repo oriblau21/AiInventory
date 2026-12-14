@@ -15,7 +15,6 @@ export interface HealthController {
 
 export function createHealthController(store: InventoryStore): HealthController {
   return {
-    /** Liveness + DB check: 503 (via the store's error mapping) when the DB is down. */
     check: async (_req, res) => {
       await store.ping();
       const body: HealthResponse = {

@@ -10,7 +10,6 @@ import type { InventoryStore } from '../src/store/index.js';
 
 export const silentLog = pino({ level: 'silent' });
 
-/** A store backed by a temp SQLite file, plus a read-only handle to inspect it. */
 export function makeTestStore(): {
   store: InventoryStore;
   dbPath: string;
@@ -47,7 +46,6 @@ export function makeTestApp() {
 let counter = 0;
 const HOUR = 60 * 60 * 1000;
 
-/** A valid wire-format event; override any field. */
 export function rawEvent(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   counter += 1;
   return {

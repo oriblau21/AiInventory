@@ -9,7 +9,6 @@ interface ChipGroupProps<T extends string> {
   onChange: (next: T[]) => void;
 }
 
-/** Multi-select toggle chips. Nothing selected means no filter. */
 function ChipGroup<T extends string>({ name, options, selected, onChange }: ChipGroupProps<T>) {
   return (
     <div className="chip-group" role="group" aria-label={name}>

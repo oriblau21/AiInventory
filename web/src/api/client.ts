@@ -3,17 +3,13 @@ import type { z } from 'zod';
 import { env } from '../config/env';
 import { log } from '../logger';
 
-/** Error codes the client can surface. Server codes pass through as strings. */
 export type ClientErrorCode = 'NETWORK_ERROR' | 'TIMEOUT' | 'SERVER_UNAVAILABLE' | 'INVALID_RESPONSE' | 'HTTP_ERROR';
 
-/** Gateway statuses: a proxy answered but our server did not. */
 const GATEWAY_STATUSES = new Set([502, 503, 504]);
 
-/** Every failed call becomes an ApiError, so the UI handles one shape. */
 export class ApiError extends Error {
   override readonly name = 'ApiError';
   constructor(
-    /** HTTP status, or 0 when no response arrived at all. */
     readonly status: number,
     readonly code: string,
     message: string,
@@ -34,7 +30,7 @@ const isServerErrorBody = (value: unknown): value is ServerErrorBody =>
 export interface RequestOptions<T> {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
-  /** Validates the response; a mismatch is reported, not silently trusted. */
+
   schema: z.ZodType<T>;
   signal?: AbortSignal;
   headers?: Record<string, string>;
@@ -66,7 +62,6 @@ export async function apiRequest<T>(path: string, options: RequestOptions<T>): P
       ...(isUndefined(options.body) ? {} : { body: JSON.stringify(options.body) }),
     });
   } catch (error) {
-    // Caller cancelled (e.g. React Query unmount): not a failure worth reporting.
     if (options.signal?.aborted) throw error;
     const timedOut = timeout.aborted;
     const apiError = timedOut
@@ -120,7 +115,6 @@ export async function apiRequest<T>(path: string, options: RequestOptions<T>): P
   return parsed.data;
 }
 
-/** True when the failure means the API is down or unreachable, not that it said no. */
 export const isUnavailable = (error: unknown): boolean =>
   error instanceof ApiError &&
   includes(['NETWORK_ERROR', 'TIMEOUT', 'SERVER_UNAVAILABLE', 'SERVICE_UNAVAILABLE'], error.code);

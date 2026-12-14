@@ -1,11 +1,3 @@
-/**
- * Demo for policy violations: posts a few fresh events ("now") for one app,
- * as if people kept using it, then prints the app's violation. Block the app
- * in the UI first; the seed data is all historical, so it can't show one.
- *
- *   pnpm demo:violation -- --domain nova-ai-chat.xyz
- *   pnpm demo:violation -- --tenant initech --domain claude.ai --count 5
- */
 import { randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { isEmpty, isUndefined, map, range, toNumber, without } from 'lodash-es';
@@ -16,7 +8,6 @@ const config = loadConfig();
 const log = createLoggerFromConfig(config).child({ component: 'demo-violation' });
 
 const { values } = parseArgs({
-  // pnpm passes a literal "--" through (`pnpm seed -- --file x`); drop it.
   args: without(process.argv.slice(2), '--'),
   options: {
     tenant: { type: 'string', default: 'acme-corp' },

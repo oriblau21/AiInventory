@@ -7,7 +7,6 @@ import { log } from './logger';
 import { queryClient } from './queryClient';
 import './styles.css';
 
-// Errors outside React's tree (event handlers, timers, stray promises).
 window.addEventListener('error', (event) => {
   log.error({ err: event.error ?? event.message }, 'uncaught error');
 });

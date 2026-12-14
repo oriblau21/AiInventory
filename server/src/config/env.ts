@@ -3,15 +3,8 @@ import { z } from 'zod';
 import { LogSinkType } from '../logger/types.js';
 import { DbDriver } from '../store/types.js';
 
-/**
- * Environment configuration. Every setting the server reads from the
- * environment is declared and validated here, so a bad .env fails fast at
- * startup with a readable message instead of failing later at runtime.
- */
-
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 
-/** Splits "a, b,c" into trimmed, non-empty parts. */
 const commaSeparated = z.string().transform((raw) => compact(map(split(raw, ','), trim)));
 
 export const envSchema = z.object({
@@ -35,7 +28,6 @@ export class ConfigError extends Error {
   override readonly name = 'ConfigError';
 }
 
-/** Parses an env-like record. Pure, so tests can pass their own values. */
 export function parseEnv(source: Record<string, string | undefined>): Env {
   const result = envSchema.safeParse(source);
   if (!result.success) {

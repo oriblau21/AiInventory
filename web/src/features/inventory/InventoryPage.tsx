@@ -26,7 +26,6 @@ export function InventoryPage({ tenant }: { tenant: string }) {
   const query: AppListQuery = { verdict, risk, search, violationsOnly, sort, order, page, pageSize: PAGE_SIZE };
   const apps = useApps(tenant, query);
 
-  // Any change to what is shown starts again from page 1.
   const resetting =
     <T,>(set: (value: T) => void) =>
     (value: T) => {

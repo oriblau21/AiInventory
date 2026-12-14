@@ -1,7 +1,6 @@
 import { isUnavailable } from '../api/client';
 import { useHealth } from '../api/queries';
 
-/** Small header badge showing whether the API is reachable. */
 export function ServerStatus() {
   const { data, error, isPending } = useHealth();
 

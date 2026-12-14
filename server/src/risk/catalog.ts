@@ -5,12 +5,6 @@ export interface CatalogEntry {
   vendor: string;
 }
 
-/**
- * Known AI apps: an explicit, hand-curated allowlist, not data from the
- * events. It only answers "do we know who is behind this domain?". In
- * production this would be a maintained, shared dataset; here it covers the
- * well-known apps in the seed. Edit this list to change what counts as known.
- */
 export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
   'chatgpt.com': { name: 'ChatGPT', vendor: 'OpenAI' },
   'claude.ai': { name: 'Claude', vendor: 'Anthropic' },

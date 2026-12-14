@@ -3,11 +3,6 @@ import { defineConfig, devices } from '@playwright/test';
 const API_PORT = 4100;
 const WEB_PORT = 5180;
 
-/**
- * Browser end-to-end test of the main flow, against the real server and web
- * app on their own ports and a throwaway database (server/data/e2e.db).
- * First run on a machine: `pnpm exec playwright install chromium`.
- */
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: false,
@@ -21,7 +16,6 @@ export default defineConfig({
   },
   webServer: [
     {
-      // Fresh database every run.
       command:
         "node -e \"for (const f of ['','-wal','-shm']) require('fs').rmSync('data/e2e.db'+f,{force:true})\" && node --import tsx src/index.ts",
       cwd: '../server',

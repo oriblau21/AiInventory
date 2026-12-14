@@ -16,15 +16,10 @@ declare global {
   }
 }
 
-/**
- * pino-http gives every request an id (reusing a well-formed incoming
- * X-Request-Id so traces join up) and a child logger bound to it, and logs
- * the outcome with status and duration. We add an entry log on top.
- */
 export function requestContext(log: Logger): RequestHandler[] {
   const httpLogger = pinoHttp({
     logger: log,
-    // Child logs carry only the request id, not the whole req object.
+
     quietReqLogger: true,
     customAttributeKeys: { reqId: 'requestId' },
     genReqId: (req, res) => {
@@ -36,11 +31,10 @@ export function requestContext(log: Logger): RequestHandler[] {
     customLogLevel: (_req, res, err) =>
       err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
     customSuccessMessage: (req, res) => `${req.method} ${req.url} ${res.statusCode}`,
-    // The error itself is logged once by the error handler; keep pino-http
-    // from attaching a synthetic "failed with status code" error and stack.
+
     customErrorObject: (_req, _res, _err, value: Record<string, unknown>) => omit(value, 'err'),
     customErrorMessage: (req, res) => `${req.method} ${req.url} ${res.statusCode}`,
-    // Keep the completion line short: method/url/status are in the message.
+
     serializers: {
       req: (req: { method: string; url: string }) => ({ method: req.method, url: req.url }),
       res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),

@@ -14,7 +14,6 @@ export interface VerdictActionsProps {
   current: Verdict;
 }
 
-/** Sets the verdict, then refreshes the inventory and this app (risk depends on it). */
 export function VerdictActions({ tenant, domain, current }: VerdictActionsProps) {
   const mutation = useSetVerdict(tenant, domain);
 

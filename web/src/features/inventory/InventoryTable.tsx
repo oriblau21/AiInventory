@@ -66,7 +66,7 @@ export interface InventoryTableProps {
   sort: SortField;
   order: SortOrder;
   onSort: (field: SortField) => void;
-  /** Opens the app's details. */
+
   onSelect: (domain: string) => void;
 }
 

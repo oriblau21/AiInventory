@@ -33,19 +33,16 @@ test('discover, review and catch a blocked app still in use', async ({ page, req
     event('nova-ai-chat.xyz'),
   ]);
 
-  // Inventory: riskiest first, unknown vendor tagged.
   await page.goto('/');
   await expect(page.getByText('Server online')).toBeVisible();
   await expect(appNames(page)).toHaveText(['chatgpt.com', 'claude.ai', 'nova-ai-chat.xyz']);
   await expect(page.getByRole('row', { name: /nova-ai-chat\.xyz/ }).getByText('Unknown vendor')).toBeVisible();
 
-  // Filter and clear.
   await page.getByRole('button', { name: 'High', exact: true }).click();
   await expect(appNames(page)).toHaveText(['chatgpt.com']);
   await page.getByRole('button', { name: 'Clear filters' }).first().click();
   await expect(appNames(page)).toHaveCount(3);
 
-  // Detail: explanation, then allow → risk 0.
   await page.getByRole('button', { name: 'claude.ai' }).click();
   const panel = page.getByRole('dialog', { name: 'Details for claude.ai' });
   await expect(panel.getByRole('heading', { name: /Why this score/ })).toBeVisible();
@@ -56,7 +53,6 @@ test('discover, review and catch a blocked app still in use', async ({ page, req
   await expect(panel).toBeHidden();
   await expect(page.getByRole('row', { name: /claude\.ai/ }).getByText('Allowed')).toBeVisible();
 
-  // Block nova, then someone uses it again → violation.
   await page.getByRole('button', { name: 'nova-ai-chat.xyz' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Block' }).click();
   await expect(page.getByRole('dialog').getByText('Blocked', { exact: true })).toBeVisible();

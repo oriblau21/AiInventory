@@ -25,7 +25,7 @@ describe('ErrorBoundary', () => {
   });
 
   it('shows the fallback and reports the crash through the logger', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined); // React's own dev noise
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const logSpy = vi.spyOn(log, 'error').mockImplementation(() => undefined);
     render(
       <ErrorBoundary>

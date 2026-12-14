@@ -26,7 +26,6 @@ export function App() {
             onRetry={() => void tenantsQuery.refetch()}
           />
         ) : tenant ? (
-          // key: a new tenant starts with fresh filters and page 1.
           <InventoryPage key={tenant} tenant={tenant} />
         ) : (
           <div className="empty">

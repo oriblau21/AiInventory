@@ -8,7 +8,6 @@ export { createSink } from './sinkFactory.js';
 export { LogSinkType } from './types.js';
 export type { Logger } from './types.js';
 
-/** Builds the app logger (pino) from config: LOG_SINKS decides where entries go. */
 export function createLoggerFromConfig(config: Env): Logger {
   const targets = map(config.LOG_SINKS, (type) => createSink(type, config));
   return pino({
