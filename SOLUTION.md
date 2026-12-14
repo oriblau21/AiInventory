@@ -103,9 +103,12 @@ rank high until someone allows them, and the score is relative, so a tenant with
 
 I built this with Claude Code as a pair, in one long conversation, with me as the reviewer and decision maker.
 
-- **Brainstorm first.** Before any code, we went through the assignment together: the AI proposed options and asked
-  questions, and I set the constraints (swappable DB behind an interface, Express + React + TanStack, a two-package
-  monorepo, tenant scoping, aggregate on write, risk in buckets).
+- **Brainstorm first.** I shared the PDF, the seed generator and the README and asked the AI to brainstorm and keep
+  asking questions before any code. It analysed the seed and flagged its traps (3 tenants, ~2% duplicate event ids
+  with a "now" timestamp that would corrupt "last seen", planted sketchy domains). I challenged the options and
+  decided: SQLite over Mongo, a store interface picked by `.env`, Express + React, separate server and web packages,
+  tenant scoping, aggregate on write, three verdict states, offset pagination, seeding through `POST /events`. The AI
+  ranked bonus ideas by customer value and I picked the two above.
 - **Milestones with agreed tests.** Work went M0 scaffold → M1 ingest → M2 read/verdict API → M3 table → M4 detail →
   bonus. For each one the AI proposed the edge-case tests, I approved them, and it stopped for my testing.
 - **PR per milestone.** Every milestone was a branch and a PR that I reviewed on GitHub. My review comments drove
@@ -113,14 +116,16 @@ I built this with Claude Code as a pair, in one long conversation, with me as th
   controllers split out of routes, lodash everywhere, http-errors instead of a custom error class, ESLint, Prettier,
   helmet, a focus trap and custom query hooks.
 - **Brainstorm before swaps.** When I asked about a library or a design change, the AI laid out options with
-  trade-offs and waited for my pick instead of coding.
+  trade-offs and waited for my pick. For error handling I brought in an article on Express practices; the AI mapped
+  which principles applied and compared packages, and I chose http-errors.
 - **Pushing back.** The AI's first risk score used signals and weights it had invented. I asked where they came from,
   rejected the guesses, and we iterated to the simpler score above (four versions). I also moved the violation count
   from read time to write time for scale.
 - **Decision log.** The AI kept every decision with its alternatives in `docs/DECISIONS.md`, which this file is
   distilled from, and a `CLAUDE.md` so future agents can pick up the project.
 
-The AI wrote most of the code, tests and docs; I owned the scope, the architecture, the reviews and every merge.
+I directed and decided; the AI proposed, implemented and tested. It wrote most of the code, tests and docs, and I owned
+the scope, the architecture, the reviews and every merge.
 
 ## Time
 
